@@ -68,15 +68,14 @@ public function index(Request $request)
             ->addIndexColumn()
 
             ->addColumn('event_name', function ($transaction) {
-                return e($transaction->event->name ?? '-');
+                return $transaction->event->name ?? '-';
             })
 
             ->addColumn('registered_by_name', function ($transaction) {
-                return e(
+                return
                     $transaction->registeredBy->fullname
                     ?? $transaction->registeredBy->name
-                    ?? '-'
-                );
+                    ?? '-';
             })
 
             // ->addColumn('participants', function ($transaction) {
