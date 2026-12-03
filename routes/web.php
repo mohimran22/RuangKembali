@@ -17,7 +17,7 @@ use App\Http\Controllers\MembersController;
 use App\Http\Controllers\AffiliatorController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\WebsiteAnalyticsController;
-use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\MarketingChannelController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\TrafficController;
 use App\Http\Controllers\TeamController;
@@ -131,6 +131,7 @@ Route::middleware(['auth', 'verified', 'active.permission:lihat daftar member|li
     ->group(function () {
         Route::get('/members/generate-nic', [MembersController::class, 'generateNicAjax'])->name('members.generateNic');
         Route::resource('/members', MembersController::class)->whereUuid('member');
+        Route::resource('marketing-channels', MarketingChannelController::class)->only(['index','store','update','destroy']);
     });
 
 Route::middleware(['auth', 'permission:lihat daftar affiliator|lihat data affiliator', 'activerole:Affiliator'])

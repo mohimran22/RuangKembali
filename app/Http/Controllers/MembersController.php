@@ -10,6 +10,7 @@ use App\Models\City;
 use App\Models\District;
 use App\Models\SubDistrict;
 use App\Models\PostalCode;
+use App\Models\MarketingChannel;
 use App\Helpers\ActiveRole;
 use Illuminate\Support\Carbon;
 use App\Models\User;
@@ -56,7 +57,9 @@ class MembersController extends Controller
             if ($request->filled('loyalty')) {
                 $query->whereRaw('(' . Customer::levelSql() . ') = ?', [(int) $request->loyalty]);
             }
-    
+            if ($request->filled('channel')) {
+                $query->whereRaw('(' . $this->channelKeySql() . ') = ?', [$request->channel]);
+            }
             $customers = $query->get();
     
             $dt = DataTables::of($customers)
@@ -117,6 +120,7 @@ class MembersController extends Controller
                 ->rawColumns(['customer', 'loyalty', 'action', 'last_contact']);
                 if ($canViewAll) {
                     $dt->with('stats', $this->loyaltyStats($baseQuery))
+                     ->with('channel_stats', $this->channelStats($baseQuery))
                     ->with('total', (clone $totalQuery)->count())
                     ->with('filtered_total', (clone $baseQuery)->count());
                 }
@@ -124,8 +128,10 @@ class MembersController extends Controller
         }
     
         return view('members.index', [
+            'canManageChannel' => ActiveRole::hasPermission('ubah data member'),
             'canViewAll'    => $canViewAll,
             'stats'         => $canViewAll ? $this->loyaltyStats($baseQuery) : [],
+            'channelStats'  => $canViewAll ? $this->channelStats($baseQuery) : [], 
             'total'         => $canViewAll ? (clone $totalQuery)->count() : 0,
             'filteredTotal' => $canViewAll ? (clone $baseQuery)->count() : 0,
         ]);
@@ -149,6 +155,38 @@ class MembersController extends Controller
         $stats[1] = $exclusive[1] + $stats[2];                                                     
 
         return $stats;
+    }
+        private function channelStats($baseQuery): array 
+    { 
+        $counts = (clone $baseQuery)->toBase()->reorder() ->selectRaw($this->channelKeySql() . ' AS ch, COUNT(*) AS total') ->groupBy('ch')->pluck('total', 'ch')->all();
+
+        foreach ($counts as $key => $total) {
+            if ($key !== '__none__' && MarketingChannel::isUnknown((string) $key)) {
+                $counts['__none__'] = ($counts['__none__'] ?? 0) + $total;
+                unset($counts[$key]);
+            }
+        }
+
+        $stats = ['__none__' => ['label' => 'Tidak Diketahui', 'count' => (int) ($counts['__none__'] ?? 0)]];
+        unset($counts['__none__']);
+
+        foreach (MarketingChannel::ordered()->get() as $m) {
+            $n = (int) ($counts[$m->code] ?? 0);
+            if (!$m->is_active && $n === 0) continue;   // nonaktif & kosong disembunyikan
+            $stats[$m->code] = ['label' => $m->name, 'count' => $n];
+            unset($counts[$m->code]);
+        }
+
+        foreach ($counts as $key => $total) {
+            $stats[$key] = ['label' => Str::title(str_replace('_', ' ', $key)), 'count' => (int) $total];
+        }
+
+        return $stats;
+
+    }
+    private function channelKeySql(): string 
+    { 
+        return "CASE WHEN customers.channel IS NULL OR LOWER(TRIM(customers.channel)) IN ('', 'none', 'null', '-') THEN 'none' ELSE customers.channel END"; 
     }
         private function applyDateRange($query, Request $request)
     {
@@ -189,7 +227,8 @@ class MembersController extends Controller
         $externalRoles = Role::where('role_group', 'Eksternal')
             ->orderBy('name')
             ->pluck('name');
-        return view('members.create', compact('customer', 'user', 'roles', 'religions', 'provinces', 'externalRoles'));
+        $channels = MarketingChannel::active()->ordered()->get();
+        return view('members.create', compact('customer', 'user', 'roles', 'religions', 'provinces', 'externalRoles', 'channels'));
     }
 
     public function store(Request $request)
@@ -217,7 +256,6 @@ class MembersController extends Controller
         'account_holder' => 'nullable|string|max:50',
         'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
 
-        // --- data Customer ---
         'nic' => 'required|unique:customers,nic',
         'shipping_name' => 'nullable|string|max:255',
         'shipping_phone' => 'nullable|string|max:20',
@@ -230,7 +268,7 @@ class MembersController extends Controller
         'role' => 'nullable|array',
         'role.*' => 'string|exists:roles,name',
         'category' => 'nullable|in:1,2,3,4',
-        'channel' => ['nullable', Rule::in(array_keys(Customer::CHANNELS))],
+        'channel' => ['nullable', Rule::exists('marketing_channels', 'code')],
     ]);
 
     if ($request->hasFile('photo')) {
@@ -327,18 +365,6 @@ class MembersController extends Controller
         );
 }
 
-// public function generateNicAjax()
-// {
-//     $lastNumber = Customer::selectRaw("MAX(CAST(SUBSTRING(nic, 3) AS INTEGER)) as max_nic")->value('max_nic');
-//     $newNumber = ($lastNumber ?? 0) + 1;
-
-//     $newNic = 'C-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
-
-//     return response()->json([
-//         'nic' => $newNic
-//     ]);
-// }
-
 public static function generateNicAjax()
 {
     $lastNumber = Customer::where('nic', 'like', 'M-%')
@@ -388,10 +414,10 @@ public static function generateNicAjax()
         $districts = District::where('city_id', $user->city_id)->get();
         $subDistricts = SubDistrict::where('district_id', $user->district_id)->get();
         $postalCodes = PostalCode::where('sub_district_id', $user->sub_district_id)->get();
-        
+        $channels = MarketingChannel::active()->ordered()->get();
 
         return view('members.edit', compact('user', 'roles', 'selectedRoles', 'customer', 'externalRoles',
-        'religions', 'provinces', 'cities', 'districts', 'subDistricts', 'postalCodes'));
+        'religions', 'provinces', 'cities', 'districts', 'subDistricts', 'postalCodes', 'channels'));
     }
 
 public function update(Request $request, Customer $member)
@@ -440,7 +466,7 @@ public function update(Request $request, Customer $member)
         'sub_district_id' => 'nullable|exists:sub_districts,id',
         'postal_code_id' => 'nullable|exists:postal_codes,id',
         'category' => 'nullable|in:1,2,3,4',
-        'channel' => ['nullable', Rule::in(array_keys(Customer::CHANNELS))],
+        'channel' => ['nullable', Rule::exists('marketing_channels', 'code')],
         'role' => 'nullable|array',
         'role.*' => ['string', Rule::exists('roles', 'name')->where('role_group', 'Eksternal')],
     ]);
