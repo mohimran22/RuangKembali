@@ -113,13 +113,17 @@ $(function () {
             searchable: false
         }
     );
-
+    const isMobile = window.innerWidth < 576;
     const table = $('#transactions-table').DataTable({
-
+        scrollY: '500px',
+        scrollX: true,
+        scrollCollapse: true,
+        fixedColumns: !isMobile ? {
+            leftColumns: 3
+        } : false,
         processing: true,
-
         serverSide: true,
-
+        responsive: false,
         ajax: {
             url: "{{ route('transactions.index') }}",
             type: "GET",
@@ -127,20 +131,15 @@ $(function () {
                 d.guest = $('#filterGuest').is(':checked') ? 1 : 0;
             }
         },
-
         columns: columns,
-
         order: [
             [1, 'desc']
         ],
-
         pageLength: 10,
-
         lengthMenu: [
             [10, 25, 50, 100],
             [10, 25, 50, 100]
         ],
-
         language: {
             processing: 'Memuat data...',
             search: "",
