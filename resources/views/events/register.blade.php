@@ -396,6 +396,24 @@
                                         </div>
 
                                     </div>
+                                    <div class="card card-sm border mb-4" id="telkomselInfo">
+                                        <div class="card-body d-flex align-items-center gap-3">
+                                            <img src="{{ asset('images/telkomsel.png') }}" alt="Telkomsel"
+                                                style="height: 32px; width: auto;" loading="lazy">
+
+                                            <div class="flex-fill">
+                                                <div class="fw-semibold">Diskon khusus pelanggan Telkomsel</div>
+                                                <div class="small text-muted">
+                                                    Tukar 1000 poin, dapat diskon Rp 50.000. Kirim SMS dengan mengetik
+                                                    <code id="telkomselCode">JMBWDWA1100026</code> ke <strong>777</strong>.
+                                                </div>
+                                            </div>
+
+                                            <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" id="copyTelkomselCode">
+                                                Salin kode
+                                            </button>
+                                        </div>
+                                    </div>
                                     <h3 class="mb-3">
                                         Ringkasan Pembayaran
                                     </h3>
@@ -646,57 +664,57 @@
     }
     const selfRow = wrapper.querySelector('.participant-self');
 
-function syncSelf() {
-    if (!selfRow || !selfSwitch) return;
+    function syncSelf() {
+        if (!selfRow || !selfSwitch) return;
 
-    const off = !selfSwitch.checked;
+        const off = !selfSwitch.checked;
 
-    selfRow.classList.toggle('is-off', off);
-    if (selfHint) selfHint.classList.toggle('d-none', !off);
+        selfRow.classList.toggle('is-off', off);
+        if (selfHint) selfHint.classList.toggle('d-none', !off);
 
-    off ? selfRow.setAttribute('data-off', '') : selfRow.removeAttribute('data-off');
-
-    renumberParticipants();
-}
-
-if (selfSwitch) selfSwitch.addEventListener('change', syncSelf);
-    if (typeSelect) {
-    const paymentSection = document.getElementById('paymentSection');
-    const noteWrap = document.getElementById('complimentaryNoteWrap');
-
-    const submitBtn = document.getElementById('submitBtn');
-    const submitInitiallyDisabled = submitBtn.disabled;
-
-    typeSelect.addEventListener('change', function () {
-        const free = isComplimentary();
-        const emailLabel = document.getElementById('guestEmailLabel');
-        if (emailLabel) emailLabel.classList.toggle('required', !free);
-        noteWrap.classList.toggle('d-none', !free);
-
-        if (paymentSection) {
-            paymentSection.classList.toggle('d-none', free);
-            paymentSection.querySelectorAll('input[name="payment_method"]').forEach(function (r) {
-                r.required = !free && r.value === 'transfer';
-                if (free) r.checked = false;
-            });
-        }
-
-        if (selfRow) {
-            selfRow.classList.toggle('d-none', free);
-
-            const optedOut = selfSwitch && !selfSwitch.checked;
-
-            (free || optedOut)
-                ? selfRow.setAttribute('data-off', '')
-                : selfRow.removeAttribute('data-off');
-        }
-
-        // data diri staf tidak relevan saat mendaftarkan tamu
-        submitBtn.disabled = free ? false : submitInitiallyDisabled;
+        off ? selfRow.setAttribute('data-off', '') : selfRow.removeAttribute('data-off');
 
         renumberParticipants();
-    });
-}
+    }
+
+    if (selfSwitch) selfSwitch.addEventListener('change', syncSelf);
+        if (typeSelect) {
+        const paymentSection = document.getElementById('paymentSection');
+        const noteWrap = document.getElementById('complimentaryNoteWrap');
+
+        const submitBtn = document.getElementById('submitBtn');
+        const submitInitiallyDisabled = submitBtn.disabled;
+
+        typeSelect.addEventListener('change', function () {
+            const free = isComplimentary();
+            const emailLabel = document.getElementById('guestEmailLabel');
+            if (emailLabel) emailLabel.classList.toggle('required', !free);
+            noteWrap.classList.toggle('d-none', !free);
+
+            if (paymentSection) {
+                paymentSection.classList.toggle('d-none', free);
+                paymentSection.querySelectorAll('input[name="payment_method"]').forEach(function (r) {
+                    r.required = !free && r.value === 'transfer';
+                    if (free) r.checked = false;
+                });
+            }
+
+            if (selfRow) {
+                selfRow.classList.toggle('d-none', free);
+
+                const optedOut = selfSwitch && !selfSwitch.checked;
+
+                (free || optedOut)
+                    ? selfRow.setAttribute('data-off', '')
+                    : selfRow.removeAttribute('data-off');
+            }
+
+            // data diri staf tidak relevan saat mendaftarkan tamu
+            submitBtn.disabled = free ? false : submitInitiallyDisabled;
+
+            renumberParticipants();
+        });
+    }
     function renumberParticipants() {
         const rows = wrapper.querySelectorAll('.participant-row');
         let index = 0;
@@ -978,7 +996,21 @@ if (toggleGuestFormBtn) {
         wrapper.appendChild(row);
         renumberParticipants();
     }
+    const copyTsel = document.getElementById('copyTelkomselCode');
+    if (copyTsel) {
+        copyTsel.addEventListener('click', function () {
+            const code = document.getElementById('telkomselCode').textContent;
+            const done = () => { copyTsel.textContent = 'Tersalin'; setTimeout(() => copyTsel.textContent = 'Salin kode', 1500); };
 
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(code).then(done);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = code; document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); document.body.removeChild(ta); done();
+            }
+        });
+    }
     // Hapus peserta
     wrapper.addEventListener('click', function (e) {
         const btn = e.target.closest('.removeParticipantBtn');
