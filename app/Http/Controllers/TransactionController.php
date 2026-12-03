@@ -285,15 +285,25 @@ public function uploadProof(Request $request, Transaction $transaction)
             'Batas waktu pembayaran sudah lewat. Silakan daftar ulang ke event ini.'
         );
 
-    $request->validate([
-        'proof_of_payment' => ['required', 'image', 'max:5120'],
-    ]);
+        $request->validate([
+            'proof_of_payment' => ['required', 'image', 'min:5', 'max:5120'],
+        ]);
 
     $oldProof = $transaction->proof_of_payment;
 
-    $path = $request->file('proof_of_payment')
-        ->store('proof-of-payments', 'public');
+    $file     = $request->file('proof_of_payment');
+    $expected = $file->getSize();                       // ukuran sebelum disimpan
+    $path     = $file->store('proof-of-payments', 'public');
 
+    if (! $path || Storage::disk('public')->size($path) !== $expected) {
+        if ($path) {
+            Storage::disk('public')->delete($path);
+        }
+
+        return back()->withErrors([
+            'proof_of_payment' => 'Berkas gagal tersimpan dengan benar. Silakan unggah ulang.',
+        ]);
+    }
     $transaction->update([
         'proof_of_payment' => $path,
         'proof_uploaded_by' => auth()->id(),

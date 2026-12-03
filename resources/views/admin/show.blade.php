@@ -189,26 +189,37 @@
                             @if($transaction->proof_of_payment)
                                 <div class="mb-4">
                                     <div class="text-secondary small mb-2">Bukti Transfer</div>
-
                                     @if(!$proofExists)
+
                                         <div class="alert alert-danger mb-2">
                                             <i class="ti ti-file-off me-1"></i>
                                             Berkas bukti tidak ditemukan di penyimpanan server.
-                                            <div class="small mt-1 text-secondary">{{ $transaction->proof_of_payment }}</div>
                                         </div>
+
+                                    @elseif($proofBroken)
+
+                                        <div class="alert alert-danger mb-2">
+                                            <i class="ti ti-file-alert me-1"></i>
+                                            Berkas bukti rusak (terpotong saat diunggah), hanya {{ number_format($proofInfo['size']) }} byte.
+                                            Minta pendaftar mengirim ulang bukti pembayarannya.
+                                        </div>
+
                                     @else
+
                                         <a href="{{ asset('storage/' . $transaction->proof_of_payment) }}" target="_blank">
                                             <img src="{{ asset('storage/' . $transaction->proof_of_payment) }}"
                                                 alt="Bukti pembayaran"
                                                 class="img-fluid rounded border"
                                                 style="max-height: 400px;"
-                                                onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'alert alert-warning', textContent: 'Berkas ada di server, tetapi alamat gambarnya tidak bisa dibuka (cek storage:link atau alamat situs).'}))">
+                                                onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'alert alert-warning', textContent: 'Berkas ada di server, tetapi alamat gambarnya tidak bisa dibuka.'}))">
                                         </a>
-                                    @endif
-                                    @if(!empty($proofInfo))
-                                        <div class="text-secondary small mt-1">
-                                            Ukuran berkas: {{ number_format($proofInfo['size']) }} byte · Tipe: {{ $proofInfo['mime'] }}
-                                        </div>
+
+                                        @if(!empty($proofInfo))
+                                            <div class="text-secondary small mt-1">
+                                                Ukuran berkas: {{ number_format($proofInfo['size']) }} byte · Tipe: {{ $proofInfo['mime'] }}
+                                            </div>
+                                        @endif
+
                                     @endif
                                     @if($transaction->proofUploader)
                                         <div class="text-secondary small mt-2">

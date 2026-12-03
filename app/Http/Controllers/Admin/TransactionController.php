@@ -213,20 +213,22 @@ public function show(Transaction $transaction)
     $proofExists = $transaction->proof_of_payment
         && Storage::disk('public')->exists($transaction->proof_of_payment);
     $proofInfo = null;
+    $proofBroken = false;
 
     if ($proofExists) {
         $disk = Storage::disk('public');
+        $size = $disk->size($transaction->proof_of_payment);
 
-        $proofInfo = [
-            'size' => $disk->size($transaction->proof_of_payment),
-            'mime' => $disk->mimeType($transaction->proof_of_payment),
-        ];
+        $proofInfo   = ['size' => $size, 'mime' => $disk->mimeType($transaction->proof_of_payment)];
+        $proofBroken = $size < 1024;   // bukti transfer asli selalu jauh di atas 1 KB
     }
+
     return view('admin.show', [
         'transaction' => $transaction,
         'canApprove'  => $this->canApprove($transaction),
         'proofExists' => $proofExists,
-            'proofInfo'   => $proofInfo,
+        'proofInfo'   => $proofInfo,
+        'proofBroken' => $proofBroken,
     ]);
 }
 
@@ -247,6 +249,14 @@ public function show(Transaction $transaction)
 
         $selfApproved = $transaction->registered_by === auth()->id()
             || $transaction->proof_uploaded_by === auth()->id();
+        $disk = Storage::disk('public');
+        abort_unless(
+            $transaction->proof_of_payment
+                && $disk->exists($transaction->proof_of_payment)
+                && $disk->size($transaction->proof_of_payment) >= 1024,
+            422,
+            'Bukti pembayaran tidak ditemukan atau rusak. Tolak transaksi supaya peserta mengunggah ulang.'
+        );
         DB::transaction(function () use ($transaction) {
 
             // Kunci baris transaksi supaya approve bersamaan tidak lolos dua kali
