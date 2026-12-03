@@ -189,22 +189,28 @@
                             @if($transaction->proof_of_payment)
                                 <div class="mb-4">
                                     <div class="text-secondary small mb-2">Bukti Transfer</div>
-                                    @if(!$proofExists)
+                                        
+                                        @if(!$proofExists)
 
-                                        <div class="alert alert-danger mb-2">
-                                            <i class="ti ti-file-off me-1"></i>
-                                            Berkas bukti tidak ditemukan di penyimpanan server.
-                                        </div>
+                                            <div class="alert alert-danger mb-2">
+                                                <i class="ti ti-file-off me-1"></i>
+                                                Berkas bukti tidak ditemukan di penyimpanan server.
+                                                @if($transaction->status === 'waiting_confirmation')
+                                                    Transaksi tidak bisa disetujui, tolak agar pendaftar mengunggah ulang.
+                                                @endif
+                                            </div>
 
-                                    @elseif($proofBroken)
-
-                                        <div class="alert alert-danger mb-2">
-                                            <i class="ti ti-file-alert me-1"></i>
-                                            Berkas bukti rusak (terpotong saat diunggah), hanya {{ number_format($proofInfo['size']) }} byte.
-                                            Minta pendaftar mengirim ulang bukti pembayarannya.
-                                        </div>
-
-                                    @else
+                                        @elseif($proofBroken)
+                                            <div class="alert alert-danger mb-2">
+                                                <i class="ti ti-file-alert me-1"></i>
+                                                Berkas bukti tidak valid atau rusak.
+                                                @if($transaction->status === 'waiting_confirmation')
+                                                    Transaksi tidak bisa disetujui, tolak agar pendaftar mengunggah ulang.
+                                                @else
+                                                    Minta pendaftar mengirim ulang bukti pembayarannya.
+                                                @endif
+                                            </div>
+                                        @else
 
                                         <a href="{{ asset('storage/' . $transaction->proof_of_payment) }}" target="_blank">
                                             <img src="{{ asset('storage/' . $transaction->proof_of_payment) }}"
@@ -242,11 +248,7 @@
                                         Kamu tetap bisa menolaknya.
                                     </div>
                                 @endunless
-                                                                            @if(!$proofExists || $proofBroken)
-                                                <div class="alert alert-danger mb-3">
-                                                    Bukti tidak valid, jadi transaksi tidak bisa disetujui. Tolak transaksi agar pendaftar mengunggah ulang.
-                                                </div>
-                                            @endif
+                        
                                 <div class="row g-2">
                                     <div class="col-6">
                                         <form action="{{ route('admin.transactions.approve', $transaction->id) }}" method="POST">
