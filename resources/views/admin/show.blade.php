@@ -15,13 +15,15 @@
             {{ session('success') }}
         </div>
     @endif
-          @if(session('error'))
+@if(session('error'))
       <div class="alert alert-danger">
           <i class="ti ti-alert-circle me-2"></i>
           {{ session('error') }}
       </div>
   @endif
-
+@if($errors->any())
+    <div class="alert alert-danger">{{ $errors->first() }}</div>
+@endif
     <div class="row g-4">
 
         {{-- Ringkasan --}}
@@ -190,22 +192,22 @@
                                 <div class="mb-4">
                                     <div class="text-secondary small mb-2">Bukti Transfer</div>
                                         
-                                        @if(!$proofExists)
+                                        @php $isSuper = \App\Helpers\ActiveRole::name() === 'Super-Admin'; @endphp
 
+                                        @if(!$proofExists)
                                             <div class="alert alert-danger mb-2">
                                                 <i class="ti ti-file-off me-1"></i>
                                                 Berkas bukti tidak ditemukan di penyimpanan server.
                                                 @if($transaction->status === 'waiting_confirmation')
-                                                    Transaksi tidak bisa disetujui, tolak agar pendaftar mengunggah ulang.
+                                                    {{ $isSuper ? 'Ganti bukti di bawah, atau tolak transaksi.' : 'Transaksi tidak bisa disetujui, tolak agar pendaftar mengunggah ulang.' }}
                                                 @endif
                                             </div>
-
                                         @elseif($proofBroken)
                                             <div class="alert alert-danger mb-2">
                                                 <i class="ti ti-file-alert me-1"></i>
                                                 Berkas bukti tidak valid atau rusak.
                                                 @if($transaction->status === 'waiting_confirmation')
-                                                    Transaksi tidak bisa disetujui, tolak agar pendaftar mengunggah ulang.
+                                                    {{ $isSuper ? 'Ganti bukti di bawah, atau tolak transaksi.' : 'Transaksi tidak bisa disetujui, tolak agar pendaftar mengunggah ulang.' }}
                                                 @else
                                                     Minta pendaftar mengirim ulang bukti pembayarannya.
                                                 @endif
@@ -226,6 +228,24 @@
                                             </div>
                                         @endif
 
+                                    @endif
+                                    @if((!$proofExists || $proofBroken) && $transaction->status === 'waiting_confirmation' && \App\Helpers\ActiveRole::name() === 'Super-Admin')
+                                        <form action="{{ route('admin.transactions.replace-proof', $transaction->id) }}"
+                                            method="POST" enctype="multipart/form-data"
+                                            class="border rounded p-3 mb-3 bg-light">
+                                            @csrf
+                                            <div class="fw-semibold mb-2"><i class="ti ti-edit me-1"></i> Ganti bukti pembayaran</div>
+
+                                            <input type="file" name="proof_of_payment" accept="image/png,image/jpeg,image/webp"
+                                                class="form-control mb-2" required>
+
+                                            <input type="text" name="replace_note" class="form-control mb-2"
+                                                placeholder="Alasan, mis. bukti dikirim pendaftar via WhatsApp" maxlength="255" required>
+
+                                            <button class="btn btn-primary btn-sm">
+                                                <i class="ti ti-upload me-1"></i> Simpan bukti baru
+                                            </button>
+                                        </form>
                                     @endif
                                     @if($transaction->proofUploader)
                                         <div class="text-secondary small mt-2">

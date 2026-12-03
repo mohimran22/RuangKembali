@@ -467,7 +467,55 @@ public function show(Transaction $transaction)
 
         return back()->with('success', 'Transaksi ditolak, user perlu upload ulang bukti transfer.');
     }
+    public function replaceProof(Request $request, Transaction $transaction)
+{
+    abort_unless(ActiveRole::name() === 'Super-Admin', 403);
 
+    abort_unless(
+        $transaction->status === 'waiting_confirmation',
+        400,
+        'Bukti hanya bisa diganti saat transaksi menunggu konfirmasi.'
+    );
+
+    $request->validate([
+        'proof_of_payment' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'min:5', 'max:5120'],
+        'replace_note'     => ['required', 'string', 'min:5', 'max:255'],
+    ], [
+        'proof_of_payment.min' => 'Berkas terlalu kecil atau rusak. Pilih gambar bukti transfer yang asli.',
+        'replace_note.required' => 'Isi alasan penggantian (misalnya: bukti dikirim via WhatsApp).',
+    ]);
+
+    $file     = $request->file('proof_of_payment');
+    $expected = $file->getSize();
+    $path     = $file->store('proof-of-payments', 'public');
+
+    if (! $path || Storage::disk('public')->size($path) !== $expected) {
+        if ($path) {
+            Storage::disk('public')->delete($path);
+        }
+        return back()->with('error', 'Berkas gagal tersimpan dengan benar. Coba unggah ulang.');
+    }
+
+    $old = $transaction->proof_of_payment;
+
+    $transaction->update([
+        'proof_of_payment'  => $path,
+        'proof_uploaded_by' => auth()->id(),
+    ]);
+
+    if ($old && Storage::disk('public')->exists($old)) {
+        Storage::disk('public')->delete($old);
+    }
+
+    Log::notice('Bukti pembayaran diganti oleh Super-Admin', [
+        'transaction_code' => $transaction->transaction_code,
+        'replaced_by'      => auth()->id(),
+        'old_proof'        => $old,
+        'note'             => $request->replace_note,
+    ]);
+
+    return back()->with('success', 'Bukti pembayaran berhasil diganti.');
+}
     private function generateNextJournalCode(): string
     {
         $licenseId = config('app.license_id');

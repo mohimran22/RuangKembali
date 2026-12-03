@@ -339,6 +339,8 @@ Route::prefix('admin')
 
         Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy'])
             ->name('transactions.destroy');
+        Route::post('/transactions/{transaction}/replace-proof', [TransactionController::class, 'replaceProof'])
+            ->name('transactions.replace-proof');
     });
 
 Route::post('/job-items/{item}/change-supplier', [\App\Http\Controllers\JobCategoryItemController::class, 'changeSupplier']);
