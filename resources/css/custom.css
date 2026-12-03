@@ -85,10 +85,6 @@ table.dataTable td.dtfc-fixed-left {
 }
 
 /* Atasi celah vertikal karena z-index rendah */
-table.dataTable th,
-table.dataTable td {
-    z-index: 1;
-}
 
 /* Tambahkan border kanan agar kolom sticky tetap kelihatan rapi */
 table.dataTable th.dtfc-fixed-left:last-child,
@@ -285,7 +281,18 @@ label {
     color: #000 !important;
     border: none !important;
 }
+#tableEvents td.aksi-col .btn-list,
+#tableEvents td.aksi-col > div {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
+}
 
+#tableEvents td.aksi-col .btn {
+    flex: 0 0 auto;
+    margin: 0;
+}
 
 .product-image-wrapper {
     position: relative;

@@ -52,7 +52,7 @@
                                         <th>Harga</th>
                                         <th>Kuota</th>
                                         <th>Status</th>
-                                        <th width="80">Aksi</th>
+                                        <th style="min-width:130px">Aksi</th>
                                     </tr>
                                 </thead>
                             </table>
@@ -162,7 +162,8 @@
                         data: 'action',
                         name: 'action',
                         orderable: false,
-                        searchable: false
+                        searchable: false,
+                        className: 'text-nowrap aksi-col'
                     }
                 ],
                 language: {
