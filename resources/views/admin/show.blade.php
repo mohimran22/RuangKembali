@@ -205,7 +205,11 @@
                                                 onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'alert alert-warning', textContent: 'Berkas ada di server, tetapi alamat gambarnya tidak bisa dibuka (cek storage:link atau alamat situs).'}))">
                                         </a>
                                     @endif
-
+                                    @if(!empty($proofInfo))
+                                        <div class="text-secondary small mt-1">
+                                            Ukuran berkas: {{ number_format($proofInfo['size']) }} byte · Tipe: {{ $proofInfo['mime'] }}
+                                        </div>
+                                    @endif
                                     @if($transaction->proofUploader)
                                         <div class="text-secondary small mt-2">
                                             Diunggah oleh {{ $transaction->proofUploader->fullname }}

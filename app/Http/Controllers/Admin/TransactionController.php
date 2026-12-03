@@ -212,10 +212,21 @@ public function show(Transaction $transaction)
     $transaction->load(['event', 'registeredBy', 'registrations.user', 'proofUploader']);
     $proofExists = $transaction->proof_of_payment
         && Storage::disk('public')->exists($transaction->proof_of_payment);
+    $proofInfo = null;
+
+    if ($proofExists) {
+        $disk = Storage::disk('public');
+
+        $proofInfo = [
+            'size' => $disk->size($transaction->proof_of_payment),
+            'mime' => $disk->mimeType($transaction->proof_of_payment),
+        ];
+    }
     return view('admin.show', [
         'transaction' => $transaction,
         'canApprove'  => $this->canApprove($transaction),
         'proofExists' => $proofExists,
+            'proofInfo'   => $proofInfo,
     ]);
 }
 
