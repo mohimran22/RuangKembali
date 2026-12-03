@@ -247,7 +247,13 @@
                                     <div class="col-6">
                                         <form action="{{ route('admin.transactions.approve', $transaction->id) }}" method="POST">
                                             @csrf
-                                            <button type="submit" class="btn btn-success w-100" @disabled(!$canApprove)>
+                                            @if(!$proofExists || $proofBroken)
+                                                <div class="alert alert-danger mb-3">
+                                                    Bukti tidak valid, jadi transaksi tidak bisa disetujui. Tolak transaksi agar pendaftar mengunggah ulang.
+                                                </div>
+                                            @endif
+                                            <button type="submit" class="btn btn-success w-100"
+                                                @disabled(!$canApprove || !$proofExists || $proofBroken)>
                                                 <i class="ti ti-check me-1"></i>
                                                 Setujui (Lunas)
                                             </button>

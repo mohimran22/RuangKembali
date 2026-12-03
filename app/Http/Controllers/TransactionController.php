@@ -286,9 +286,10 @@ public function uploadProof(Request $request, Transaction $transaction)
         );
 
         $request->validate([
-            'proof_of_payment' => ['required', 'image', 'min:5', 'max:5120'],
+            'proof_of_payment' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'min:5', 'max:5120'],
+        ], [
+            'proof_of_payment.min' => 'Berkas terlalu kecil atau rusak. Pilih foto bukti transfer yang asli, bukan thumbnail.',
         ]);
-
     $oldProof = $transaction->proof_of_payment;
 
     $file     = $request->file('proof_of_payment');
@@ -460,7 +461,9 @@ public function destroy(Request $request, Transaction $transaction)
 
         $locked->delete();
     });
-
+    if (!empty($snapshot['proof']) && Storage::disk('public')->exists($snapshot['proof'])) {
+        Storage::disk('public')->delete($snapshot['proof']);
+    }
     if ($snapshot['status'] === 'paid') {
         Log::warning('Transaksi lunas dihapus', $snapshot + [
             'registrations_deleted' => $deletedRegistrations,
