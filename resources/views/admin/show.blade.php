@@ -190,13 +190,21 @@
                                 <div class="mb-4">
                                     <div class="text-secondary small mb-2">Bukti Transfer</div>
 
-                                    <a href="{{ asset('storage/' . $transaction->proof_of_payment) }}" target="_blank">
-                                        <img src="{{ asset('storage/' . $transaction->proof_of_payment) }}"
-                                            alt="Bukti pembayaran"
-                                            class="img-fluid rounded border"
-                                            style="max-height: 400px;"
-                                            onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'alert alert-warning', textContent: 'Gambar bukti tidak dapat dimuat. File mungkin hilang dari server.'}))">
-                                    </a>
+                                    @if(!$proofExists)
+                                        <div class="alert alert-danger mb-2">
+                                            <i class="ti ti-file-off me-1"></i>
+                                            Berkas bukti tidak ditemukan di penyimpanan server.
+                                            <div class="small mt-1 text-secondary">{{ $transaction->proof_of_payment }}</div>
+                                        </div>
+                                    @else
+                                        <a href="{{ asset('storage/' . $transaction->proof_of_payment) }}" target="_blank">
+                                            <img src="{{ asset('storage/' . $transaction->proof_of_payment) }}"
+                                                alt="Bukti pembayaran"
+                                                class="img-fluid rounded border"
+                                                style="max-height: 400px;"
+                                                onerror="this.replaceWith(Object.assign(document.createElement('div'), {className: 'alert alert-warning', textContent: 'Berkas ada di server, tetapi alamat gambarnya tidak bisa dibuka (cek storage:link atau alamat situs).'}))">
+                                        </a>
+                                    @endif
 
                                     @if($transaction->proofUploader)
                                         <div class="text-secondary small mt-2">

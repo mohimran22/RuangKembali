@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 use DB;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class TransactionController extends Controller
 {
@@ -209,10 +210,12 @@ public function show(Transaction $transaction)
     $this->authorizeStaff();
 
     $transaction->load(['event', 'registeredBy', 'registrations.user', 'proofUploader']);
-
+    $proofExists = $transaction->proof_of_payment
+        && Storage::disk('public')->exists($transaction->proof_of_payment);
     return view('admin.show', [
         'transaction' => $transaction,
         'canApprove'  => $this->canApprove($transaction),
+        'proofExists' => $proofExists,
     ]);
 }
 
