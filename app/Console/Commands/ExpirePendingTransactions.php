@@ -11,34 +11,33 @@ class ExpirePendingTransactions extends Command
     protected $signature = 'transactions:expire-pending';
     protected $description = 'Ubah transaksi pending yang melewati batas waktu menjadi expired';
 
-    public function handle(): int
-    {
-        $count = 0;
+public function handle(): int
+{
+    $count = 0;
 
-        Transaction::where('status', 'pending')
-            ->whereNotNull('expires_at')
-            ->where('expires_at', '<=', now())
-            ->chunkById(100, function ($transactions) use (&$count) {
-                foreach ($transactions as $transaction) {
-                    DB::transaction(function () use ($transaction, &$count) {
-                        // Kunci & cek ulang, jaga-jaga user baru saja upload bukti
-                        $locked = Transaction::whereKey($transaction->id)
-                            ->lockForUpdate()
-                            ->first();
+    Transaction::whereIn('status', ['pending', 'rejected'])
+        ->whereNotNull('expires_at')
+        ->where('expires_at', '<=', now())
+        ->chunkById(100, function ($transactions) use (&$count) {
+            foreach ($transactions as $transaction) {
+                DB::transaction(function () use ($transaction, &$count) {
+                    $locked = Transaction::whereKey($transaction->id)
+                        ->lockForUpdate()
+                        ->first();
 
-                        if (! $locked || $locked->status !== 'pending') {
-                            return;
-                        }
+                    if (! $locked || ! in_array($locked->status, ['pending', 'rejected'])) {
+                        return;
+                    }
 
-                        $locked->update(['status' => 'expired']);
-                        $locked->registrations()->update(['status' => 'cancelled']);
-                        $count++;
-                    });
-                }
-            });
+                    $locked->update(['status' => 'expired']);
+                    $locked->registrations()->update(['status' => 'cancelled']);
+                    $count++;
+                });
+            }
+        });
 
-        $this->info("{$count} transaksi di-expire.");
+    $this->info("{$count} transaksi di-expire.");
 
-        return self::SUCCESS;
-    }
+    return self::SUCCESS;
+}
 }

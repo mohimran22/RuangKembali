@@ -59,7 +59,7 @@ public function voucher()
 public function getIsExpiredAttribute(): bool
 {
     return $this->status === 'expired'
-        || ($this->status === 'pending'
+        || (in_array($this->status, ['pending', 'rejected'])
             && $this->expires_at
             && $this->expires_at->isPast());
 }

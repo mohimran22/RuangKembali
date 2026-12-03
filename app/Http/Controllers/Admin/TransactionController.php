@@ -444,10 +444,14 @@ public function show(Transaction $transaction)
         $validated = $request->validate([
             'rejection_reason' => ['nullable', 'string', 'max:500'],
         ]);
-
+        $reason = $validated['rejection_reason']
+        ?? (($transaction->proof_of_payment && !$this->proofIsValid($transaction))
+            ? 'Berkas bukti pembayaran rusak atau tidak dapat dibuka. Silakan unggah ulang foto bukti transfer yang asli.'
+            : null);
         $transaction->update([
-            'status' => 'rejected',
-            'rejection_reason' => $validated['rejection_reason'] ?? null,
+            'status'           => 'rejected',
+            'rejection_reason' => $reason,
+            'expires_at'       => now()->addDay(),
         ]);
 
 
@@ -464,60 +468,60 @@ public function show(Transaction $transaction)
         return back()->with('success', 'Transaksi ditolak, user perlu upload ulang bukti transfer.');
     }
 
-private function generateNextJournalCode(): string
-{
-    $licenseId = config('app.license_id');
+    private function generateNextJournalCode(): string
+    {
+        $licenseId = config('app.license_id');
 
-    // Serialisasi pembuatan kode per license. Lepas otomatis saat transaksi selesai.
-    DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['journal_code:' . $licenseId]);
+        // Serialisasi pembuatan kode per license. Lepas otomatis saat transaksi selesai.
+        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['journal_code:' . $licenseId]);
 
-    $last = AccountingJournal::where('license_id', $licenseId)
-        ->whereRaw("journal_code ~ '^IJ-[0-9]+$'")
-        ->selectRaw('MAX(CAST(SUBSTRING(journal_code FROM 4) AS INTEGER)) as last_number')
-        ->value('last_number');
+        $last = AccountingJournal::where('license_id', $licenseId)
+            ->whereRaw("journal_code ~ '^IJ-[0-9]+$'")
+            ->selectRaw('MAX(CAST(SUBSTRING(journal_code FROM 4) AS INTEGER)) as last_number')
+            ->value('last_number');
 
-    return 'IJ-' . str_pad(((int) $last) + 1, 4, '0', STR_PAD_LEFT);
-}
-
-public function edit(Transaction $transaction)
-{
-    $transaction->load(['event', 'registeredBy', 'registrations.user']);
-
-    return view('admin.transactions.edit', compact('transaction'));
-}
-
-public function update(Request $request, Transaction $transaction)
-{
-    $validated = $request->validate([
-        'status' => 'required|in:pending,waiting_confirmation,paid,rejected,expired',
-        'total_amount' => 'required|numeric|min:0',
-        'notes' => 'nullable|string|max:1000',
-    ]);
-
-    $transaction->update($validated);
-
-    return redirect()
-        ->route('admin.transactions.index')
-        ->with('success', 'Transaksi berhasil diperbarui.');
-}
-
-public function destroy(Transaction $transaction)
-{
-    if ($transaction->status === 'paid') {
-        return response()->json([
-            'success' => false,
-            'message' => 'Transaksi yang sudah lunas tidak dapat dihapus.',
-        ], 422);
+        return 'IJ-' . str_pad(((int) $last) + 1, 4, '0', STR_PAD_LEFT);
     }
 
-    // Hapus relasi terkait dulu jika belum ada cascade di migration
-    // $transaction->registrations()->delete();
+    public function edit(Transaction $transaction)
+    {
+        $transaction->load(['event', 'registeredBy', 'registrations.user']);
 
-    $transaction->delete();
+        return view('admin.transactions.edit', compact('transaction'));
+    }
 
-    return response()->json([
-        'success' => true,
-        'message' => 'Transaksi berhasil dihapus.',
-    ]);
-}
+    public function update(Request $request, Transaction $transaction)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:pending,waiting_confirmation,paid,rejected,expired',
+            'total_amount' => 'required|numeric|min:0',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        $transaction->update($validated);
+
+        return redirect()
+            ->route('admin.transactions.index')
+            ->with('success', 'Transaksi berhasil diperbarui.');
+    }
+
+    public function destroy(Transaction $transaction)
+    {
+        if ($transaction->status === 'paid') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Transaksi yang sudah lunas tidak dapat dihapus.',
+            ], 422);
+        }
+
+        // Hapus relasi terkait dulu jika belum ada cascade di migration
+        // $transaction->registrations()->delete();
+
+        $transaction->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Transaksi berhasil dihapus.',
+        ]);
+    }
 }
