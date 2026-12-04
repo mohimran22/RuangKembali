@@ -10,3 +10,11 @@
 @else
     <span class="badge bg-secondary">{{ ucfirst($registration->status ?? '-') }}</span>
 @endif
+@php $rowVoucher = $registration->transaction?->voucher_code; @endphp
+
+@if($rowVoucher)
+    <div class="small text-success mt-1">
+        <i class="ti ti-discount-2 me-1"></i>{{ $rowVoucher }}
+        · hemat Rp {{ number_format(max(0, (float) $event->price - (float) $registration->price), 0, ',', '.') }}
+    </div>
+@endif

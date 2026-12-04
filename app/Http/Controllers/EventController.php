@@ -1143,7 +1143,7 @@ private function visibleRegistrations(Event $event, bool $canViewAll)
     $user = auth()->user();
 
     return $event->registrations()
-        ->with(['user', 'transaction:id,status'])
+        ->with(['user', 'transaction:id,status,registration_type,complimentary_note,voucher_id,voucher_code,subtotal_amount,discount_amount'])
         ->when(!$canViewAll, function ($q) use ($user) {
             $q->where(function ($w) use ($user) {
                 $w->where('event_registrations.user_id', $user->id)
@@ -1172,6 +1172,37 @@ public function show(Event $event)
         'pending'   => $registrations->where('status', 'pending')->count(),
         'cancelled' => $registrations->where('status', 'cancelled')->count(),
     ];
+    $typeOf = fn ($r) => $r->transaction?->registration_type ?: 'regular';
+
+    $typeSummary = [
+        'regular'    => $counted->filter(fn ($r) => $typeOf($r) === 'regular')->count(),
+        'sponsor'    => $counted->filter(fn ($r) => $typeOf($r) === 'sponsor')->count(),
+        'invitation' => $counted->filter(fn ($r) => $typeOf($r) === 'invitation')->count(),
+    ];
+    $withVoucher = $counted->filter(fn ($r) => $r->transaction?->voucher_id);
+
+    $voucherBreakdown = $withVoucher
+        ->groupBy(fn ($r) => $r->transaction->voucher_code)
+        ->map(function ($group, $code) {
+            // Satu transaksi = satu pemakaian, potongannya dicatat per transaksi
+            $transactions = $group->pluck('transaction')->unique('id');
+
+            return [
+                'code'         => $code,
+                'transactions' => $transactions->count(),
+                'participants' => $group->count(),
+                'discount'     => (float) $transactions->sum('discount_amount'),
+            ];
+        })
+        ->sortByDesc('participants')
+        ->values();
+
+    $voucherSummary = [
+        'participants' => $withVoucher->count(),
+        'transactions' => $withVoucher->pluck('transaction')->unique('id')->count(),
+        'discount'     => (float) $voucherBreakdown->sum('discount'),
+        'breakdown'    => $voucherBreakdown,
+    ];
     $unknownGender = $counted
         ->filter(fn ($r) => !in_array((int) $r->participant_gender, [1, 2], true))
         ->values();
@@ -1188,7 +1219,7 @@ public function show(Event $event)
     $canCert = (bool) $myRegistration?->canDownloadCertificate();
     $alreadyRegistered = $myRegistration !== null;
     return view('events.show', compact('event', 'registrations', 'canViewAll', 'genderSummary', 'unknownGender',
-        'myRegistration', 'canCert', 'alreadyRegistered'
+        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary'
     ));
 }
 public function destroy(Event $event)

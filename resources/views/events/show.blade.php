@@ -1174,7 +1174,62 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-12 col-md-4">
+                                <div class="part-stat">
+                                    <div class="part-stat-label"><i class="ti ti-ticket me-1"></i>Peserta Reguler</div>
+                                    <div class="part-stat-value">{{ $typeSummary['regular'] }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="part-stat">
+                                    <div class="part-stat-label"><i class="ti ti-heart-handshake me-1"></i>Peserta Sponsor</div>
+                                    <div class="part-stat-value text-purple">{{ $typeSummary['sponsor'] }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-md-4">
+                                <div class="part-stat">
+                                    <div class="part-stat-label"><i class="ti ti-mail-opened me-1"></i>Peserta Undangan</div>
+                                    <div class="part-stat-value text-cyan">{{ $typeSummary['invitation'] }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        @if($voucherSummary['participants'] > 0)
+                            <div class="part-stat mb-3">
+                                <div class="part-stat-label"><i class="ti ti-discount-2 me-1"></i>Penggunaan Voucher</div>
 
+                                <div class="d-flex flex-wrap align-items-baseline gap-2">
+                                    <div class="part-stat-value text-green">{{ $voucherSummary['participants'] }} peserta</div>
+                                    <div class="text-secondary small">
+                                        dari {{ $voucherSummary['transactions'] }} transaksi ·
+                                        total potongan Rp {{ number_format($voucherSummary['discount'], 0, ',', '.') }}
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive mt-2">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Kode Voucher</th>
+                                                <th class="text-end">Transaksi</th>
+                                                <th class="text-end">Peserta</th>
+                                                <th class="text-end">Total Potongan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($voucherSummary['breakdown'] as $row)
+                                                <tr>
+                                                    <td><span class="badge bg-green-lt">{{ $row['code'] }}</span></td>
+                                                    <td class="text-end">{{ $row['transactions'] }}</td>
+                                                    <td class="text-end">{{ $row['participants'] }}</td>
+                                                    <td class="text-end">Rp {{ number_format($row['discount'], 0, ',', '.') }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        @endif
                         @if($genderSummary['unknown'] > 0)
                             <div class="alert alert-warning mb-3">
                                 <div class="d-flex">
