@@ -23,16 +23,24 @@ class VoucherController extends Controller
         $this->authorizePermission('lihat daftar voucher');
 
         if ($request->ajax()) {
-            $query = EventVoucher::with('event:id,name,event_code')->latest();
+            $query = EventVoucher::with('event:id,name,event_code');
 
             return DataTables::eloquent($query)
                 ->addIndexColumn()
+                ->addColumn('voucher_number', fn ($v) => $v->voucher_number)
+                ->orderColumn('voucher_number', 'id $1')
                 ->addColumn('event_name', fn ($v) => $v->event
                     ? e($v->event->name)
                     : '<span class="badge bg-blue">Semua Event</span>')
                 ->filterColumn('event_name', fn ($q, $kw) => $q->whereHas(
                     'event', fn ($e) => $e->where('name', 'ilike', '%' . addcslashes($kw, '%_\\') . '%')
                 ))
+                ->orderColumn('event_name', function ($q, $order) {
+                    $q->orderBy(
+                        Event::select('name')->whereColumn('events.id', 'event_vouchers.event_id'),
+                        $order
+                    );
+                })
                 ->addColumn('value_label', fn ($v) => e($v->value_label))
                 ->addColumn('quota_label', fn ($v) => $v->used_count . ' / ' . ($v->quota ?? '∞'))
                 ->addColumn('validity', fn ($v) => ($v->valid_from?->translatedFormat('d M Y') ?? '-')

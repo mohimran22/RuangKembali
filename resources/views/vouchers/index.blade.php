@@ -92,9 +92,9 @@ $(function () {
         columns: [
             { data: 'DT_RowIndex', orderable: false, searchable: false },
             { data: 'voucher_number', name: 'voucher_number' },
-            { data: 'code', name: 'code' },
+            { data: 'code', name: 'code', orderable: true },
             { data: 'name', name: 'name' },
-            { data: 'event_name', name: 'event_name', orderable: false },
+            { data: 'event_name', name: 'event_name', orderable: true },
             { data: 'value_label', orderable: false, searchable: false },
             { data: 'quota_label', orderable: false, searchable: false },
             { data: 'validity', orderable: false, searchable: false },
