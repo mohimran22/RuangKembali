@@ -1467,17 +1467,23 @@ public function participantsData(Event $event)
                 : '<span class="badge bg-warning"><i class="ti ti-alert-triangle me-1"></i>Belum diisi</span>')
         ->orderColumn('gender', "$genderExpr \$1")
         ->addColumn('payment', function ($r) use ($canViewAll) {
-            $html = view('events.partials.payment-badge', ['registration' => $r])->render();
+            $html = view('events.partials.payment-badge', [
+                'registration' => $r
+            ])->render();
 
             $trx = $r->transaction;
 
             if ($canViewAll && $trx?->voucher_id) {
                 $potongan = (float) $trx->discount_amount;
 
-                $html .= '<div class="mt-1"><span class="badge bg-green" title="Potongan transaksi: Rp '
-                    . number_format($potongan, 0, ',', '.') . '">'
-                    . '<i class="ti ti-discount-2 me-1"></i>' . e($trx->voucher_code)
-                    . '</span></div>';
+                $html .= '<div class="mt-1">
+                    <span class="badge bg-green"
+                        data-bs-toggle="tooltip"
+                        data-bs-placement="top"
+                        title="Potongan transaksi: Rp ' . number_format($potongan, 0, ',', '.') . '">
+                        <i class="ti ti-discount-2 me-1"></i>' . e($trx->voucher_code) . '
+                    </span>
+                </div>';
             }
 
             return $html;
