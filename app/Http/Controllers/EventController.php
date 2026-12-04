@@ -1446,7 +1446,18 @@ public function participantsData(Event $event)
         ->leftJoin('users', 'users.id', '=', 'event_registrations.user_id')
         ->select('event_registrations.*')
         ->with('transaction:id,status,registration_type,complimentary_note,voucher_id,voucher_code,discount_amount');
+    $type = request('registration_type');
 
+    if (in_array($type, ['regular', 'sponsor', 'invitation'], true)) {
+        $query->where(function ($q) use ($type) {
+            $q->whereHas('transaction', fn ($t) => $t->where('registration_type', $type));
+
+            // di summary, registrasi tanpa transaksi dianggap reguler
+            if ($type === 'regular') {
+                $q->orWhereDoesntHave('transaction');
+            }
+        });
+    }
     return DataTables::eloquent($query)
         ->addIndexColumn()
         ->addColumn('participant', function ($r) use ($canViewAll) {
@@ -1476,14 +1487,11 @@ public function participantsData(Event $event)
             if ($canViewAll && $trx?->voucher_id) {
                 $potongan = (float) $trx->discount_amount;
 
-                $html .= '<div class="mt-1">
-                    <span class="badge bg-green"
-                        data-bs-toggle="tooltip"
-                        data-bs-placement="top"
-                        title="Potongan transaksi: Rp ' . number_format($potongan, 0, ',', '.') . '">
-                        <i class="ti ti-discount-2 me-1"></i>' . e($trx->voucher_code) . '
-                    </span>
-                </div>';
+                $html .= '<div class="mt-1 text-secondary small"'
+                    . ' data-bs-toggle="tooltip" data-bs-placement="top"'
+                    . ' title="Potongan transaksi: Rp ' . number_format($potongan, 0, ',', '.') . '">'
+                    .  e($trx->voucher_code)
+                    . '</div>';
             }
 
             return $html;

@@ -1141,6 +1141,12 @@
 
                         .participants-table th,
                         .participants-table td { white-space: nowrap; }
+                        .part-stat-filter { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+                        .part-stat-filter:hover { border-color: var(--tblr-primary); }
+                        .part-stat-filter.active {
+                            border-color: var(--tblr-primary);
+                            box-shadow: 0 0 0 .15rem rgba(var(--tblr-primary-rgb), .25);
+                        }
                     </style>
 
                     @if($canViewAll)
@@ -1157,6 +1163,12 @@
                             </div>
                             <div class="col-6 col-lg-3">
                                 <div class="part-stat">
+                                    <div class="part-stat-label"><i class="ti ti-clock me-1"></i>Belum Lunas</div>
+                                    <div class="part-stat-value text-warning">{{ $genderSummary['pending'] }}</div>
+                                </div>
+                            </div>
+                            <div class="col-6 col-lg-3">
+                                <div class="part-stat">
                                     <div class="part-stat-label"><i class="ti ti-gender-male me-1"></i>Laki-laki</div>
                                     <div class="part-stat-value text-blue">{{ $genderSummary['male'] }}</div>
                                 </div>
@@ -1167,28 +1179,22 @@
                                     <div class="part-stat-value text-pink">{{ $genderSummary['female'] }}</div>
                                 </div>
                             </div>
-                            <div class="col-6 col-lg-3">
-                                <div class="part-stat">
-                                    <div class="part-stat-label"><i class="ti ti-clock me-1"></i>Belum Lunas</div>
-                                    <div class="part-stat-value text-warning">{{ $genderSummary['pending'] }}</div>
-                                </div>
-                            </div>
                         </div>
                         <div class="row g-3 mb-3">
                             <div class="col-12 col-md-4">
-                                <div class="part-stat">
+                                <div class="part-stat part-stat-filter" data-type="regular" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-ticket me-1"></i>Peserta Reguler</div>
                                     <div class="part-stat-value">{{ $typeSummary['regular'] }}</div>
                                 </div>
                             </div>
                             <div class="col-6 col-md-4">
-                                <div class="part-stat">
+                                <div class="part-stat part-stat-filter" data-type="sponsor" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-heart-handshake me-1"></i>Peserta Sponsor</div>
                                     <div class="part-stat-value text-purple">{{ $typeSummary['sponsor'] }}</div>
                                 </div>
                             </div>
                             <div class="col-6 col-md-4">
-                                <div class="part-stat">
+                                <div class="part-stat part-stat-filter" data-type="invitation" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-mail-opened me-1"></i>Peserta Undangan</div>
                                     <div class="part-stat-value text-cyan">{{ $typeSummary['invitation'] }}</div>
                                 </div>
@@ -1325,7 +1331,10 @@
                         @endif
 
                     @endif
-
+                    <div id="typeFilterInfo" class="alert alert-info py-2 d-none align-items-center justify-content-between">
+                        <span>Menampilkan peserta <strong id="typeFilterLabel"></strong></span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="typeFilterClear">Tampilkan semua</button>
+                    </div>
                     <div class="table-responsive">
                         <table id="participantsTable" class="table table-vcenter participants-table w-100">
                             <thead>
@@ -1700,24 +1709,24 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             document.addEventListener('click', function (e) {
-    const copyBtn = e.target.closest('.btn-copy-ticket');
-    if (copyBtn) {
-        navigator.clipboard.writeText(copyBtn.dataset.url).then(() => {
-            const icon = copyBtn.querySelector('i');
-            icon.className = 'ti ti-check';
-            setTimeout(() => icon.className = 'ti ti-link', 1500);
-        });
-        return;
-    }
+                const copyBtn = e.target.closest('.btn-copy-ticket');
+                if (copyBtn) {
+                    navigator.clipboard.writeText(copyBtn.dataset.url).then(() => {
+                        const icon = copyBtn.querySelector('i');
+                        icon.className = 'ti ti-check';
+                        setTimeout(() => icon.className = 'ti ti-link', 1500);
+                    });
+                    return;
+                }
 
-    const waBtn = e.target.closest('.btn-wa-ticket');
-    if (waBtn) {
-        const text = `Assalamualaikum ${waBtn.dataset.name},\n\n`
-            + `Berikut tiket Anda untuk acara "${waBtn.dataset.event}". `
-            + `Tunjukkan QR pada halaman ini ke panitia saat check-in:\n${waBtn.dataset.url}`;
-        window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
-    }
-});
+                const waBtn = e.target.closest('.btn-wa-ticket');
+                if (waBtn) {
+                    const text = `Assalamualaikum ${waBtn.dataset.name},\n\n`
+                        + `Berikut tiket Anda untuk acara "${waBtn.dataset.event}". `
+                        + `Tunjukkan QR pada halaman ini ke panitia saat check-in:\n${waBtn.dataset.url}`;
+                    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+                }
+            });
             const modalEl = document.getElementById('ticketQrModal');
             if (!modalEl) return;
 
@@ -1743,46 +1752,77 @@
         });
     </script>
 
-<script>
-    let participantsTable = null;
+    <script>
+        let participantsTable = null;
+        let activeType = null;
+        const typeLabels = { regular: 'reguler', sponsor: 'sponsor', invitation: 'undangan' };
 
-    document.getElementById('participants-tab').addEventListener('shown.bs.tab', function () {
-        if (participantsTable) {
-            participantsTable.columns.adjust();
-            return;
-        }
+        document.getElementById('participants-tab').addEventListener('shown.bs.tab', function () {
+            if (participantsTable) {
+                participantsTable.columns.adjust();
+                return;
+            }
 
-        participantsTable = new DataTable('#participantsTable', {
-            processing: true,
-            serverSide: true,
-            scrollX: true,
-            ajax: '{{ route("events.participants.data", $event->id) }}',
-            order: [[5, 'desc']],
-            columns: [
-                { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
-                { data: 'participant', name: 'participant' },
-                { data: 'gender', name: 'gender', searchable: false },
-                { data: 'payment', name: 'status', searchable: false },
-                { data: 'ticket_code', name: 'ticket_code' },
-                { data: 'registered', name: 'registered', searchable: false },
-                { data: 'checkin', name: 'checkin', searchable: false },
-                @if($event->certificate)
-                { data: 'certificate', name: 'certificate', orderable: false, searchable: false },
-                @endif
-            ],
-            language: {
-                search: 'Cari:',
-                lengthMenu: 'Tampilkan _MENU_ data',
-                info: 'Menampilkan _START_–_END_ dari _TOTAL_ peserta',
-                infoEmpty: 'Belum ada peserta',
-                emptyTable: 'Belum ada pendaftaran peserta untuk event ini.',
-                zeroRecords: 'Peserta tidak ditemukan',
-                processing: 'Memuat...',
-                paginate: { previous: '‹', next: '›' },
-            },
+            participantsTable = new DataTable('#participantsTable', {
+                processing: true,
+                serverSide: true,
+                scrollX: true,
+                ajax: {
+                    url: '{{ route("events.participants.data", $event->id) }}',
+                    data: function (d) {
+                        if (activeType) d.registration_type = activeType;
+                    },
+                },
+                order: [[5, 'desc']],
+                columns: [
+                    { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
+                    { data: 'participant', name: 'participant' },
+                    { data: 'gender', name: 'gender', searchable: false },
+                    { data: 'payment', name: 'status', searchable: false },
+                    { data: 'ticket_code', name: 'ticket_code' },
+                    { data: 'registered', name: 'registered', searchable: false },
+                    { data: 'checkin', name: 'checkin', searchable: false },
+                    @if($event->certificate)
+                    { data: 'certificate', name: 'certificate', orderable: false, searchable: false },
+                    @endif
+                ],
+                language: {
+                    search: 'Cari:',
+                    lengthMenu: 'Tampilkan _MENU_ data',
+                    info: 'Menampilkan _START_–_END_ dari _TOTAL_ peserta',
+                    infoEmpty: 'Belum ada peserta',
+                    emptyTable: 'Belum ada pendaftaran peserta untuk event ini.',
+                    zeroRecords: 'Peserta tidak ditemukan',
+                    processing: 'Memuat...',
+                    paginate: { previous: '‹', next: '›' },
+                },
+            });
         });
-    });
-</script>
+        function setTypeFilter(type) {
+            activeType = (activeType === type) ? null : type;   // klik lagi = matikan filter
+
+            document.querySelectorAll('.part-stat-filter').forEach(el =>
+                el.classList.toggle('active', el.dataset.type === activeType));
+
+            const info = document.getElementById('typeFilterInfo');
+            info.classList.toggle('d-none', !activeType);
+            info.classList.toggle('d-flex', !!activeType);
+            document.getElementById('typeFilterLabel').textContent = typeLabels[activeType] ?? '';
+
+            participantsTable?.ajax.reload();   // otomatis kembali ke halaman 1
+
+            document.getElementById('participantsTable')
+                .scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        document.querySelectorAll('.part-stat-filter').forEach(el => {
+            el.addEventListener('click', () => setTypeFilter(el.dataset.type));
+            el.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTypeFilter(el.dataset.type); }
+            });
+        });
+        document.getElementById('typeFilterClear')
+    .addEventListener('click', () => setTypeFilter(activeType));
+    </script>
 @endpush
 </div>
 
