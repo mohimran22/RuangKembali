@@ -19,6 +19,7 @@ use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\EventYoutubeLink;
 use App\Models\User;
+use App\Models\Transaction;
 use App\Helpers\ActiveRole;
 use Artesaos\SEOTools\Facades\SEOTools;
 use Illuminate\Http\Request;
@@ -1206,6 +1207,38 @@ public function show(Event $event)
     $unknownGender = $counted
         ->filter(fn ($r) => !in_array((int) $r->participant_gender, [1, 2], true))
         ->values();
+    $financeSummary = null;
+
+    if ($canViewAll) {
+        $regular = Transaction::where('event_id', $event->id)
+            ->where('registration_type', 'regular');
+
+        $paid = (clone $regular)
+            ->where('status', 'paid')
+            ->selectRaw('
+                COUNT(*) AS trx,
+                COALESCE(SUM(COALESCE(subtotal_amount, total_amount + discount_amount)), 0) AS gross,
+                COALESCE(SUM(discount_amount), 0) AS discount,
+                COALESCE(SUM(total_amount), 0) AS net
+            ')
+            ->first();
+
+        $pending = (clone $regular)
+            ->whereIn('status', ['pending', 'waiting_confirmation'])
+            ->sum('total_amount');
+
+        // $expenses = (float) $event->expenses()->sum('amount');
+
+        $financeSummary = [
+            'transactions' => (int) $paid->trx,
+            'gross'        => (float) $paid->gross,
+            'discount'     => (float) $paid->discount,
+            'income'       => (float) $paid->net,
+            'pending'      => (float) $pending,
+            // 'expenses'     => $expenses,
+            // 'balance'      => (float) $paid->net - $expenses,
+        ];
+    }
     $myRegistration = auth()->check()
         ? $event->registrations()
             ->where('user_id', auth()->id())
@@ -1219,7 +1252,7 @@ public function show(Event $event)
     $canCert = (bool) $myRegistration?->canDownloadCertificate();
     $alreadyRegistered = $myRegistration !== null;
     return view('events.show', compact('event', 'registrations', 'canViewAll', 'genderSummary', 'unknownGender',
-        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary'
+        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary'
     ));
 }
 public function destroy(Event $event)
@@ -1412,7 +1445,7 @@ public function participantsData(Event $event)
     $query = $this->visibleRegistrations($event, $canViewAll)
         ->leftJoin('users', 'users.id', '=', 'event_registrations.user_id')
         ->select('event_registrations.*')
-        ->with('transaction:id,registration_type,complimentary_note');
+        ->with('transaction:id,status,registration_type,complimentary_note,voucher_id,voucher_code,discount_amount');
 
     return DataTables::eloquent($query)
         ->addIndexColumn()
@@ -1433,7 +1466,22 @@ public function participantsData(Event $event)
                 ? e($r->participant_gender_label)
                 : '<span class="badge bg-warning"><i class="ti ti-alert-triangle me-1"></i>Belum diisi</span>')
         ->orderColumn('gender', "$genderExpr \$1")
-        ->addColumn('payment', fn ($r) => view('events.partials.payment-badge', ['registration' => $r])->render())
+        ->addColumn('payment', function ($r) use ($canViewAll) {
+            $html = view('events.partials.payment-badge', ['registration' => $r])->render();
+
+            $trx = $r->transaction;
+
+            if ($canViewAll && $trx?->voucher_id) {
+                $potongan = (float) $trx->discount_amount;
+
+                $html .= '<div class="mt-1"><span class="badge bg-green" title="Potongan transaksi: Rp '
+                    . number_format($potongan, 0, ',', '.') . '">'
+                    . '<i class="ti ti-discount-2 me-1"></i>' . e($trx->voucher_code)
+                    . '</span></div>';
+            }
+
+            return $html;
+        })
         ->orderColumn('payment', 'event_registrations.status $1')
         ->editColumn('ticket_code', function ($r) use ($event, $canViewAll) {
             $url = null;

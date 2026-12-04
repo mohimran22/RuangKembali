@@ -1230,6 +1230,49 @@
                                 </div>
                             </div>
                         @endif
+                        @if($financeSummary)
+                            @php $fmt = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.'); @endphp
+
+                            <div class="part-stat mb-3">
+                                <div class="part-stat-label"><i class="ti ti-report-money me-1"></i>Data Finance Event</div>
+
+                                <div class="row g-3 mt-1">
+                                    <div class="col-6 col-lg-3">
+                                        <div class="text-secondary small">Ticketing (kotor)</div>
+                                        <div class="fw-bold fs-3">{{ $fmt($financeSummary['gross']) }}</div>
+                                        <div class="text-secondary small">{{ $financeSummary['transactions'] }} transaksi lunas</div>
+                                    </div>
+                                    <div class="col-6 col-lg-3">
+                                        <div class="text-secondary small">Potongan Voucher</div>
+                                        <div class="fw-bold fs-3 text-orange">− {{ $fmt($financeSummary['discount']) }}</div>
+                                    </div>
+                                    <div class="col-6 col-lg-3">
+                                        <div class="text-secondary small">Pemasukan Bersih</div>
+                                        <div class="fw-bold fs-3 text-green">{{ $fmt($financeSummary['income']) }}</div>
+                                    </div>
+                                    <div class="col-6 col-lg-3">
+                                        <div class="text-secondary small">Belum Masuk</div>
+                                        <div class="fw-bold fs-3 text-azure">{{ $fmt($financeSummary['pending']) }}</div>
+                                        <div class="text-secondary small">menunggu bayar/konfirmasi</div>
+                                    </div>
+                                </div>
+
+                                <hr class="my-3">
+
+                                {{-- <div class="row g-3 align-items-center">
+                                    <div class="col-md-6">
+                                        <div class="text-secondary small">Pengeluaran</div>
+                                        <div class="fw-bold fs-3 text-red">{{ $fmt($financeSummary['expenses']) }}</div>
+                                    </div>
+                                    <div class="col-md-6 text-md-end">
+                                        <div class="text-secondary small">Saldo Bersih</div>
+                                        <div class="fw-bold fs-2 {{ $financeSummary['balance'] >= 0 ? 'text-green' : 'text-red' }}">
+                                            {{ $fmt($financeSummary['balance']) }}
+                                        </div>
+                                    </div>
+                                </div> --}}
+                            </div>
+                        @endif
                         @if($genderSummary['unknown'] > 0)
                             <div class="alert alert-warning mb-3">
                                 <div class="d-flex">
