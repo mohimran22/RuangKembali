@@ -15,6 +15,8 @@ use App\Models\District;
 use App\Models\SubDistrict;
 use App\Models\PostalCode;
 use App\Models\AccountingAccount;
+use App\Models\AccountingJournal;
+use App\Models\AccountingJournalDetail;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\EventYoutubeLink;
@@ -25,6 +27,7 @@ use Artesaos\SEOTools\Facades\SEOTools;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -1227,17 +1230,51 @@ public function show(Event $event)
             ->whereIn('status', ['pending', 'waiting_confirmation'])
             ->sum('total_amount');
 
-        // $expenses = (float) $event->expenses()->sum('amount');
-
         $financeSummary = [
             'transactions' => (int) $paid->trx,
             'gross'        => (float) $paid->gross,
             'discount'     => (float) $paid->discount,
             'income'       => (float) $paid->net,
             'pending'      => (float) $pending,
-            // 'expenses'     => $expenses,
-            // 'balance'      => (float) $paid->net - $expenses,
         ];
+        $licenseId = config('app.license_id');
+        $dT = (new AccountingJournalDetail)->getTable();
+        $jT = (new AccountingJournal)->getTable();
+        $aT = (new AccountingAccount)->getTable();
+
+        $accountRows = AccountingJournalDetail::query()
+            ->join($jT, "$jT.id", '=', "$dT.journal_id")
+            ->join($aT, "$aT.id", '=', "$dT.account_id")
+            ->join('transactions', 'transactions.id', '=', "$jT.transaction_id")
+            ->where('transactions.event_id', $event->id)
+            ->where("$jT.license_id", $licenseId)
+            ->groupBy("$aT.id", "$aT.account_code", "$aT.account_name")
+            ->selectRaw("
+                $aT.id AS account_id,
+                $aT.account_code AS code,
+                $aT.account_name AS name,
+                SUM($dT.debit)  AS debit,
+                SUM($dT.credit) AS credit
+            ")
+            ->orderBy("$aT.account_code")
+            ->get();
+
+        $financeSummary['revenue_accounts'] = $accountRows
+            ->filter(fn ($r) => $r->credit > $r->debit)
+            ->map(fn ($r) => [
+                'code'   => $r->code,
+                'name'   => $r->name,
+                'amount' => (float) ($r->credit - $r->debit),
+            ])->values()->all();
+
+        // Akun Kas/Bank (debit) tidak dihitung sebagai biaya
+        $financeSummary['expense_accounts'] = $accountRows
+            ->filter(fn ($r) => $r->debit > $r->credit && $r->account_id !== $event->cash_account_id)
+            ->map(fn ($r) => [
+                'code'   => $r->code,
+                'name'   => $r->name,
+                'amount' => (float) ($r->debit - $r->credit),
+            ])->values()->all();
     }
     $myRegistration = auth()->check()
         ? $event->registrations()
@@ -1430,7 +1467,33 @@ public function showPublic(Event $event)
         ->exists();
     return view('events.public-show', compact('event', 'alreadyRegistered'));
 }
+public function updateGuestGender(Request $request, Event $event, EventRegistration $registration)
+{
+    abort_unless(in_array(ActiveRole::name(), ['Super-Admin', 'Tim'], true), 403);
+    abort_unless($registration->event_id === $event->id, 404);
+    abort_unless(
+        is_null($registration->user_id),
+        422,
+        'Hanya untuk peserta tamu. Peserta berakun mengisi gender di profilnya.'
+    );
 
+    $data = $request->validate([
+        'gender' => ['required', 'in:1,2'],
+    ]);
+
+    $registration->update(['guest_gender' => (int) $data['gender']]);
+
+    Log::info('Gender peserta tamu diisi staf', [
+        'registration_id' => $registration->id,
+        'ticket_code'     => $registration->ticket_code,
+        'gender'          => (int) $data['gender'],
+        'by'              => auth()->id(),
+    ]);
+
+    return back()
+        ->with('success', 'Jenis kelamin peserta berhasil disimpan.')
+        ->with('open_tab', 'participants');
+}
 public function participantsData(Event $event)
 {
     $canViewAll = $this->canViewAll();
@@ -1472,10 +1535,20 @@ public function participantsData(Event $event)
             $q->whereRaw("$nameExpr LIKE ?", ['%' . mb_strtolower($keyword) . '%']);
         })
         ->orderColumn('participant', "$nameExpr \$1")
-        ->addColumn('gender', fn ($r) =>
-            in_array((int) $r->participant_gender, [1, 2], true)
-                ? e($r->participant_gender_label)
-                : '<span class="badge bg-warning"><i class="ti ti-alert-triangle me-1"></i>Belum diisi</span>')
+        ->addColumn('gender', function ($r) use ($event, $canViewAll) {
+            if (in_array((int) $r->participant_gender, [1, 2], true)) {
+                return e($r->participant_gender_label);
+            }
+            if ($canViewAll && ! $r->user_id) {
+                return view('events.partials.guest-gender-form', [
+                    'registration' => $r,
+                    'event'        => $event,
+                    'compact'      => true,
+                ])->render();
+            }
+
+            return '<span class="badge bg-warning"><i class="ti ti-alert-triangle me-1"></i>Belum diisi</span>';
+        })
         ->orderColumn('gender', "$genderExpr \$1")
         ->addColumn('payment', function ($r) use ($canViewAll) {
             $html = view('events.partials.payment-badge', [

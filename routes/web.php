@@ -144,17 +144,6 @@ Route::middleware(['auth', 'permission:lihat daftar vendor|lihat data vendor','a
 
     Route::resource('/vendors', VendorController::class);
 });
-// Route::middleware(['auth', 'permission:lihat daftar supplier|lihat data supplier','activerole:Vendor' ])->group(function () {
-//     Route::get('/supplier/generate-SupplierId', [SupplierController::class, 'generateSupplierIdAjax'])->name('vendors.generateSupplierId');
-//     Route::get('/supplier/{supplier}/products-datatable', [SupplierController::class, 'datatableProducts'])
-//     ->name('supplier.products.datatable');
-
-//     Route::resource('/supplier', SupplierController::class);
-//     Route::post('/supplier/{supplier}/duplicate-product/{product}', 
-//     [SupplierController::class, 'duplicateProduct']
-// )->name('supplier.duplicateProduct');
-// });
-
 
 // Supplier Catalog
 Route::get('/supplier/search-product', [SupplierCatalogController::class, 'searchProduct'])
@@ -298,6 +287,9 @@ Route::middleware(['auth', 'active.permission:lihat daftar event|lihat data even
         ->name('events.participants.checkinScan');
     Route::get('events/{event}/participants/data', [EventController::class, 'participantsData'])
         ->name('events.participants.data');
+    Route::patch('/events/{event}/registrations/{registration}/gender', [EventController::class, 'updateGuestGender'])
+        ->whereUuid('registration')
+        ->name('events.registrations.gender');
 });
 Route::middleware(['auth', 'active.permission:lihat daftar voucher'])->group(function () {
     Route::resource('vouchers', VoucherController::class)->except(['show']);

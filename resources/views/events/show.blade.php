@@ -40,6 +40,11 @@
             </div>
         </div>
     </div>
+    @if(session('success'))
+        <div class="alert alert-success">
+            <i class="ti ti-circle-check me-2"></i>{{ session('success') }}
+        </div>
+    @endif
     @if(session('error'))
         <div class="alert alert-warning">
             <i class="ti ti-alert-triangle me-2"></i>{{ session('error') }}
@@ -1262,7 +1267,55 @@
                                         <div class="text-secondary small">menunggu bayar/konfirmasi</div>
                                     </div>
                                 </div>
+                                @php
+                                    $accountGroups = [
+                                        [
+                                            'title' => 'Akun Pendapatan',
+                                            'icon'  => 'ti-trending-up',
+                                            'color' => 'green',
+                                            'rows'  => collect($financeSummary['revenue_accounts'] ?? []),
+                                        ],
+                                        [
+                                            'title' => 'Akun Biaya',
+                                            'icon'  => 'ti-trending-down',
+                                            'color' => 'red',
+                                            'rows'  => collect($financeSummary['expense_accounts'] ?? []),
+                                        ],
+                                    ];
+                                @endphp
 
+                                <div class="row g-3 mt-1">
+                                    @foreach($accountGroups as $grp)
+                                        <div class="col-12 col-md-6">
+                                            <div class="border rounded p-3 h-100">
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <div class="text-secondary small">
+                                                        <i class="ti {{ $grp['icon'] }} me-1"></i>{{ $grp['title'] }}
+                                                    </div>
+                                                    <div class="fw-bold text-{{ $grp['color'] }}">
+                                                        {{ $fmt($grp['rows']->sum('amount')) }}
+                                                    </div>
+                                                </div>
+
+                                                @forelse($grp['rows'] as $row)
+                                                    <div class="d-flex justify-content-between py-1 border-top small">
+                                                        <span>
+                                                            @if(!empty($row['code']))
+                                                                <span class="text-secondary me-1">{{ $row['code'] }}</span>
+                                                            @endif
+                                                            {{ $row['name'] }}
+                                                        </span>
+                                                        <span class="fw-semibold">{{ $fmt($row['amount']) }}</span>
+                                                    </div>
+                                                @empty
+                                                    <div class="text-secondary small fst-italic border-top pt-2">
+                                                        Belum ada data akun untuk event ini.
+                                                    </div>
+                                                @endforelse
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
                                 <hr class="my-3">
 
                                 {{-- <div class="row g-3 align-items-center">
@@ -1317,9 +1370,9 @@
                                                         class="btn btn-sm btn-outline-success">
                                                             <i class="ti ti-brand-whatsapp me-1"></i> Ingatkan
                                                         </a>
-                                                    @elseif(!$reg->user_id)
-                                                        <span class="badge bg-orange-lt">Peserta tamu</span>
-                                                    @else
+                                                        @elseif(!$reg->user_id)
+                                                            @include('events.partials.guest-gender-form', ['registration' => $reg])
+                                                        @else
                                                         <span class="text-secondary small">Nomor HP belum diisi</span>
                                                     @endif
                                                 </div>
@@ -1700,6 +1753,14 @@
                 }
             });
         </script>
+        @if(session('open_tab') === 'participants')
+            <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    const tab = document.getElementById('participants-tab');
+                    if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+                });
+            </script>
+        @endif
         @endpush
 
     @endif  
