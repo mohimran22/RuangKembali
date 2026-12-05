@@ -49,18 +49,9 @@ private function isEventStaff(): bool
 public function index(Request $request)
 {
     $auth = auth()->user();
-
-    $query = Event::with([
-        'category:id,name',
-    ]);
-
-    if (
-        $auth->can('lihat data event') &&
-        !$auth->can('lihat daftar event')
-    ) {
-        // Jika memang event nantinya mempunyai owner/user tertentu,
-        // tambahkan pembatasan di sini.
-    }
+    $canViewAll = $this->canViewAll();
+    $query = Event::with(['category:id,name'])
+        ->when(! $canViewAll, fn ($q) => $q->where('is_published', true));
 
     if ($request->ajax()) {
 
@@ -74,9 +65,11 @@ public function index(Request $request)
             ->addColumn('event_name', function ($event) {
                 $url = route('events.manage', $event->slug);
 
-                return '<a href="' . $url . '">'
-                    . e(Str::title($event->name ?? '-'))
-                    . '</a>';
+                $draft = ! $event->is_published
+                    ? ' <span class="badge bg-secondary ms-1">Draft</span>'
+                    : '';
+
+                return '<a href="' . $url . '">' . e(Str::title($event->name ?? '-')) . '</a>' . $draft;
             })
 
             ->addColumn('event_category', function ($event) {
