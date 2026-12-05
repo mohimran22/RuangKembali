@@ -3,6 +3,9 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,6 +26,26 @@ return Application::configure(basePath: dirname(__DIR__))
                 ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+
+        $exceptions->render(function (\Throwable $e, $request) {
+            $status = match (true) {
+                $e instanceof HttpExceptionInterface    => $e->getStatusCode(),
+                $e instanceof AuthorizationException    => 403,
+                default                                 => null,
+            };
+
+            if (in_array($status, [403, 429], true)) {
+                Log::warning("HTTP {$status}", [
+                    'url'     => $request->fullUrl(),
+                    'method'  => $request->method(),
+                    'user_id' => optional($request->user())->id,
+                    'ip'      => $request->ip(),
+                    'message' => $e->getMessage(),
+                ]);
+            }
+
+            return null;   // penanganan dan tampilan bawaan tetap berjalan
+        });
+
     })
     ->create();
