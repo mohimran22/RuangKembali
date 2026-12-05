@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class EventController extends Controller
 {
@@ -1630,5 +1631,47 @@ public function participantsData(Event $event)
         })
         ->rawColumns(['participant', 'gender', 'payment', 'ticket_code', 'registered', 'checkin', 'certificate'])
         ->make(true);
+}
+
+public function exportParticipantsPdf(Event $event)
+{
+    $canViewAll = $this->canViewAll();
+    $canManage  = $this->canManage();
+    abort_unless($canManage || $event->is_published, 404);
+
+    $query = $this->visibleRegistrations($event, $canViewAll)
+        ->leftJoin('users', 'users.id', '=', 'event_registrations.user_id')
+        ->select('event_registrations.*')
+        ->with('transaction:id,status,registration_type');
+
+    $type = request('registration_type');
+
+    if (in_array($type, ['regular', 'sponsor', 'invitation'], true)) {
+        $query->where(function ($q) use ($type) {
+            $q->whereHas('transaction', fn ($t) => $t->where('registration_type', $type));
+
+            if ($type === 'regular') {
+                $q->orWhereDoesntHave('transaction');
+            }
+        });
+    }
+
+    $typeOrder = ['sponsor' => 0, 'invitation' => 1, 'regular' => 2];
+
+    $registrations = $query
+        ->orderByRaw('COALESCE(event_registrations.registered_at, event_registrations.created_at) ASC')
+        ->get()
+        ->sortBy(fn ($r) => $typeOrder[$r->transaction?->registration_type ?? 'regular'] ?? 2)
+        ->values();
+
+    $typeLabels = ['regular' => 'Reguler', 'sponsor' => 'Sponsor', 'invitation' => 'Undangan'];
+
+    $pdf = Pdf::loadView('events.pdf.participants', [
+        'event'         => $event,
+        'registrations' => $registrations,
+        'typeLabel'     => $typeLabels[$type] ?? null,
+    ])->setPaper('a4', 'portrait');
+
+    return $pdf->download('daftar-peserta-' . $event->slug . '.pdf');
 }
 }

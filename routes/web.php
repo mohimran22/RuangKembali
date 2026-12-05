@@ -287,6 +287,8 @@ Route::middleware(['auth', 'active.permission:lihat daftar event|lihat data even
         ->name('events.participants.checkinScan');
     Route::get('events/{event}/participants/data', [EventController::class, 'participantsData'])
         ->name('events.participants.data');
+    Route::get('/events/{event}/participants/export-pdf', [EventController::class, 'exportParticipantsPdf'])
+        ->name('events.participants.exportPdf');
     Route::patch('/events/{event}/registrations/{registration}/gender', [EventController::class, 'updateGuestGender'])
         ->whereUuid('registration')
         ->name('events.registrations.gender');

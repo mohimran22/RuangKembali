@@ -1101,7 +1101,7 @@
             <div class="card">
                 <div class="card-header event-participants-header d-block">
 
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div class="d-flex flex-column flex-md-row justify-content-md-between align-items-md-start gap-2">
 
                         <div>
                             <h3 class="card-title mb-1">
@@ -1114,10 +1114,19 @@
                             </div>
                         </div>
 
-                        <div class="header-actions">
+                        <div class="header-actions d-flex flex-column flex-md-row gap-2">
+                            @if($canViewAll)
+                                <a href="{{ route('events.participants.exportPdf', $event->id) }}"
+                                id="exportParticipantsPdf"
+                                class="btn btn-outline-danger btn-sm w-100 w-md-auto">
+                                    <i class="ti ti-file-type-pdf me-1"></i>
+                                    Ekspor PDF
+                                </a>
+                            @endif
+
                             @if($canCheckIn)
                                 <button type="button"
-                                        class="btn btn-success btn-sm"
+                                        class="btn btn-success btn-sm w-100 w-md-auto"
                                         data-bs-toggle="modal"
                                         data-bs-target="#checkinModal">
                                     <i class="ti ti-scan me-1"></i>
@@ -1149,6 +1158,9 @@
                         .part-stat-filter.active {
                             border-color: var(--tblr-primary);
                             box-shadow: 0 0 0 .15rem rgba(var(--tblr-primary-rgb), .25);
+                        }
+                        @media (min-width: 768px) {
+                            .w-md-auto { width: auto !important; }
                         }
                     </style>
 

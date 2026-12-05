@@ -23,7 +23,6 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Yajra\DataTables\Facades\DataTables;
 use DB;
 
-
 class AccountingJournalController extends Controller
 {
     public function index(Request $request)
@@ -40,7 +39,13 @@ class AccountingJournalController extends Controller
                 'users.fullname as creator_name'
             )
             ->leftJoin('users', 'accounting_journals.created_by', '=', 'users.id')
-            ->where('accounting_journals.license_id', $licenseId);
+            ->where('accounting_journals.license_id', $licenseId)
+            ->when($request->filled('start_date'), function ($q) use ($request) {
+                $q->whereDate('accounting_journals.transaction_date', '>=', $request->start_date);
+            })
+            ->when($request->filled('end_date'), function ($q) use ($request) {
+                $q->whereDate('accounting_journals.transaction_date', '<=', $request->end_date);
+            });
         return DataTables::of($journals)
             ->addIndexColumn()
 

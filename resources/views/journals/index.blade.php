@@ -37,6 +37,22 @@
                                     Daftar Jurnal
                             </h2>
                         </div>
+                        <div class="card-body border-bottom">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Dari Tanggal</label>
+                                    <input type="date" id="filter-start" class="form-control">
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label">Sampai Tanggal</label>
+                                    <input type="date" id="filter-end" class="form-control">
+                                </div>
+                                <div class="col-12 col-md-auto">
+                                    <button type="button" id="btn-filter" class="btn btn-primary">Terapkan</button>
+                                    <button type="button" id="btn-reset" class="btn btn-outline-secondary">Reset</button>
+                                </div>
+                            </div>
+                        </div>
                         <div class="table-responsive">
 
                             <table id="journals-table" class="table table-bordered table-striped">
@@ -86,7 +102,13 @@ $(function () {
     const table = $('#journals-table').DataTable({
         processing: true,
         serverSide: true,
-        ajax: '{{ route("journals.index") }}',
+        ajax: {
+            url: '{{ route("journals.index") }}',
+            data: function (d) {
+                d.start_date = $('#filter-start').val();
+                d.end_date   = $('#filter-end').val();
+            }
+        },
         columns: [
             { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
             // { data: 'license_type', name: 'licenses.license_type' },
@@ -96,7 +118,7 @@ $(function () {
             { data: 'creator_name', name: 'users.fullname' },
             { data: 'action', name: 'action', orderable: false, searchable: false },
         ],
-                    language: {
+            language: {
                 search: "",
                 searchPlaceholder: "Cari jurnal...",
                 lengthMenu: "Tampilkan _MENU_ data",
@@ -117,6 +139,14 @@ $(function () {
                 input.removeClass('form-control-sm')
                     .addClass('form-control');
             }
+    });
+    $('#btn-filter').on('click', function () {
+        table.ajax.reload();
+    });
+
+    $('#btn-reset').on('click', function () {
+        $('#filter-start, #filter-end').val('');
+        table.ajax.reload();
     });
 
         $('#journals-table').on('click', '.delete-journal', function () {
