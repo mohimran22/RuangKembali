@@ -110,7 +110,7 @@ Route::middleware('auth', 'verified')->group(function () {
     ->middleware('throttle:20,1')
     ->name('events.voucher.check');
 });
-Route::middleware(['auth', 'permission:lihat daftar tim|lihat data tim', 'activerole:Tim'])->group(function () {
+Route::middleware(['auth', 'permission:lihat daftar tim|lihat data tim', 'active.role:Tim|Volunteer'])->group(function () {
     Route::resource('/teams', TeamController::class)->whereUuid('team');
 });
 

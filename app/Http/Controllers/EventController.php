@@ -1139,9 +1139,18 @@ private function saveCertificate(Request $request, Event $event, array &$newFile
 }
 private function canViewAll(): bool
 {
-    return in_array(ActiveRole::name(), ['Super-Admin', 'Tim']);
+    return in_array(ActiveRole::name(), ['Super-Admin', 'Tim', 'Volunteer'], true);
 }
 
+private function canManage(): bool
+{
+    return in_array(ActiveRole::name(), ['Super-Admin', 'Tim'], true);
+}
+// Boleh melakukan check-in peserta
+private function canCheckIn(): bool
+{
+    return in_array(ActiveRole::name(), ['Super-Admin', 'Tim', 'Volunteer'], true);
+}
 private function visibleRegistrations(Event $event, bool $canViewAll)
 {
     $user = auth()->user();
@@ -1163,7 +1172,9 @@ public function show(Event $event)
     $event->load('category', 'galleries', 'youtubeLinks', 'certificate');
 
     $canViewAll = $this->canViewAll();
-    abort_unless($canViewAll || $event->is_published, 404);
+    $canManage  = $this->canManage();
+    $canCheckIn = $this->canCheckIn();
+    abort_unless($canManage || $event->is_published, 404);
 
     $registrations = $this->visibleRegistrations($event, $canViewAll)->latest()->get();
     $counted = $registrations->whereIn('status', ['paid', 'attended']);
@@ -1201,12 +1212,14 @@ public function show(Event $event)
         ->sortByDesc('participants')
         ->values();
 
-    $voucherSummary = [
+    $voucherSummary = $canManage
+    ? [
         'participants' => $withVoucher->count(),
         'transactions' => $withVoucher->pluck('transaction')->unique('id')->count(),
         'discount'     => (float) $voucherBreakdown->sum('discount'),
         'breakdown'    => $voucherBreakdown,
-    ];
+    ]
+    : ['participants' => 0, 'transactions' => 0, 'discount' => 0.0, 'breakdown' => collect()];
     $unknownGender = $counted
         ->filter(fn ($r) => !in_array((int) $r->participant_gender, [1, 2], true))
         ->values();
@@ -1238,43 +1251,57 @@ public function show(Event $event)
             'pending'      => (float) $pending,
         ];
         $licenseId = config('app.license_id');
-        $dT = (new AccountingJournalDetail)->getTable();
-        $jT = (new AccountingJournal)->getTable();
-        $aT = (new AccountingAccount)->getTable();
 
-        $accountRows = AccountingJournalDetail::query()
-            ->join($jT, "$jT.id", '=', "$dT.journal_id")
-            ->join($aT, "$aT.id", '=', "$dT.account_id")
-            ->join('transactions', 'transactions.id', '=', "$jT.transaction_id")
-            ->where('transactions.event_id', $event->id)
-            ->where("$jT.license_id", $licenseId)
-            ->groupBy("$aT.id", "$aT.account_code", "$aT.account_name")
-            ->selectRaw("
-                $aT.id AS account_id,
-                $aT.account_code AS code,
-                $aT.account_name AS name,
-                SUM($dT.debit)  AS debit,
-                SUM($dT.credit) AS credit
-            ")
-            ->orderBy("$aT.account_code")
+        // Jurnal milik event ini: yang menyentuh akun kas event, atau berasal dari transaksi event
+        $journalIds = AccountingJournal::where('license_id', $licenseId)
+            ->where(function ($q) use ($event) {
+                $q->whereIn('transaction_id', Transaction::where('event_id', $event->id)->select('id'));
+
+                if ($event->cash_account_id) {
+                    $q->orWhereIn('id', AccountingJournalDetail::where('account_id', $event->cash_account_id)->select('journal_id'));
+                }
+            })
+            ->select('id');
+
+        $sums = AccountingJournalDetail::whereIn('journal_id', $journalIds)
+            ->groupBy('account_id')
+            ->selectRaw('account_id, SUM(debit) AS debit, SUM(credit) AS credit')
+            ->get()
+            ->keyBy('account_id');
+
+        $accounts = AccountingAccount::where('license_id', $licenseId)
+            ->where('is_parent', false)
+            ->where(function ($q) {
+                $q->where('account_code', 'like', '4%')
+                ->orWhere('account_code', 'like', '5%')
+                ->orWhere('account_code', 'like', '6%');
+            })
+            ->orderBy('account_code')
             ->get();
 
-        $financeSummary['revenue_accounts'] = $accountRows
-            ->filter(fn ($r) => $r->credit > $r->debit)
-            ->map(fn ($r) => [
-                'code'   => $r->code,
-                'name'   => $r->name,
-                'amount' => (float) ($r->credit - $r->debit),
-            ])->values()->all();
+        $toRow = function ($a) use ($sums) {
+            $s = $sums->get($a->id);
 
-        // Akun Kas/Bank (debit) tidak dihitung sebagai biaya
-        $financeSummary['expense_accounts'] = $accountRows
-            ->filter(fn ($r) => $r->debit > $r->credit && $r->account_id !== $event->cash_account_id)
-            ->map(fn ($r) => [
-                'code'   => $r->code,
-                'name'   => $r->name,
-                'amount' => (float) ($r->debit - $r->credit),
-            ])->values()->all();
+            return [
+                'id'     => $a->id,
+                'code'   => $a->account_code,
+                'name'   => $a->account_name,
+                'amount' => str_starts_with($a->account_code, '4')
+                    ? (float) ($s->credit ?? 0)
+                    : (float) ($s->debit ?? 0),
+            ];
+        };
+
+        // Hanya akun yang terpakai di event ini, plus akun pendapatan milik event itu sendiri
+        $visible = fn ($r) => $r['amount'] != 0 || $r['id'] === $event->income_account_id;
+
+        $financeSummary['revenue_accounts'] = $accounts
+            ->filter(fn ($a) => str_starts_with($a->account_code, '4'))
+            ->map($toRow)->filter($visible)->values()->all();
+
+        $financeSummary['expense_accounts'] = $accounts
+            ->filter(fn ($a) => str_starts_with($a->account_code, '5') || str_starts_with($a->account_code, '6'))
+            ->map($toRow)->filter($visible)->values()->all();
     }
     $myRegistration = auth()->check()
         ? $event->registrations()
@@ -1288,8 +1315,8 @@ public function show(Event $event)
     $myRegistration?->setRelation('event', $event);   // hindari query ulang
     $canCert = (bool) $myRegistration?->canDownloadCertificate();
     $alreadyRegistered = $myRegistration !== null;
-    return view('events.show', compact('event', 'registrations', 'canViewAll', 'genderSummary', 'unknownGender',
-        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary'
+    return view('events.show', compact('event', 'registrations', 'canViewAll', 'canManage', 'genderSummary', 'unknownGender',
+        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary', 'canCheckIn'
     ));
 }
 public function destroy(Event $event)
@@ -1318,7 +1345,7 @@ public function destroy(Event $event)
 
 public function lookupParticipant(Request $request, Event $event)
 {
-    abort_unless($this->isEventStaff(), 403);
+    abort_unless($this->canCheckIn(), 403);
 
     $validated = $request->validate([
         'ticket_code' => ['required', 'string'],
@@ -1349,7 +1376,7 @@ public function lookupParticipant(Request $request, Event $event)
 
 public function checkinScan(Request $request, Event $event)
 {
-    abort_unless($this->isEventStaff(), 403);
+    abort_unless($this->canCheckIn(), 403);
     if (! $event->isCheckinOpen()) {
         return response()->json([
             'success' => false,
@@ -1497,7 +1524,8 @@ public function updateGuestGender(Request $request, Event $event, EventRegistrat
 public function participantsData(Event $event)
 {
     $canViewAll = $this->canViewAll();
-    abort_unless($canViewAll || $event->is_published, 404);
+    $canManage  = $this->canManage();
+    abort_unless($canManage || $event->is_published, 404);
     $event->loadMissing('certificate');
     $certReady = $event->certificate !== null && $event->end_at->isPast();
     $myId      = auth()->id();
@@ -1535,11 +1563,11 @@ public function participantsData(Event $event)
             $q->whereRaw("$nameExpr LIKE ?", ['%' . mb_strtolower($keyword) . '%']);
         })
         ->orderColumn('participant', "$nameExpr \$1")
-        ->addColumn('gender', function ($r) use ($event, $canViewAll) {
+        ->addColumn('gender', function ($r) use ($event, $canManage) {
             if (in_array((int) $r->participant_gender, [1, 2], true)) {
                 return e($r->participant_gender_label);
             }
-            if ($canViewAll && ! $r->user_id) {
+            if ($canManage  && ! $r->user_id) {
                 return view('events.partials.guest-gender-form', [
                     'registration' => $r,
                     'event'        => $event,
@@ -1550,14 +1578,14 @@ public function participantsData(Event $event)
             return '<span class="badge bg-warning"><i class="ti ti-alert-triangle me-1"></i>Belum diisi</span>';
         })
         ->orderColumn('gender', "$genderExpr \$1")
-        ->addColumn('payment', function ($r) use ($canViewAll) {
+        ->addColumn('payment', function ($r) use ($canManage) {
             $html = view('events.partials.payment-badge', [
                 'registration' => $r
             ])->render();
 
             $trx = $r->transaction;
 
-            if ($canViewAll && $trx?->voucher_id) {
+            if ($canManage && $trx?->voucher_id) {
                 $potongan = (float) $trx->discount_amount;
 
                 $html .= '<div class="mt-1 text-secondary small"'
@@ -1570,9 +1598,9 @@ public function participantsData(Event $event)
             return $html;
         })
         ->orderColumn('payment', 'event_registrations.status $1')
-        ->editColumn('ticket_code', function ($r) use ($event, $canViewAll) {
+        ->editColumn('ticket_code', function ($r) use ($event, $canManage) {
             $url = null;
-            if ($canViewAll && in_array($r->status, ['paid', 'confirmed', 'attended'])) {
+            if ($canManage && in_array($r->status, ['paid', 'confirmed', 'attended'])) {
                 $url = URL::temporarySignedRoute(
                     'tickets.public',
                     $event->end_at->copy()->addDay(),
@@ -1580,7 +1608,7 @@ public function participantsData(Event $event)
                 );
             }
             return view('events.partials.ticket-cell', [
-                'registration' => $r, 'event' => $event, 'canViewAll' => $canViewAll, 'ticketUrl' => $url,
+                'registration' => $r, 'event' => $event, 'canViewAll' => $canManage, 'ticketUrl' => $url,
             ])->render();
         })
         ->addColumn('registered', function ($r) {

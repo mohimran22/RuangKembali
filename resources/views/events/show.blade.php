@@ -1011,8 +1011,6 @@
 
                         </div>
 
-
-                        {{-- QRIS --}}
                         <div class="col-lg-6">
 
                             <div class="card card-sm border h-100">
@@ -1117,7 +1115,7 @@
                         </div>
 
                         <div class="header-actions">
-                            @if($canViewAll)
+                            @if($canCheckIn)
                                 <button type="button"
                                         class="btn btn-success btn-sm"
                                         data-bs-toggle="modal"
@@ -1205,7 +1203,7 @@
                                 </div>
                             </div>
                         </div>
-                        @if($voucherSummary['participants'] > 0)
+                        @if($canManage && $voucherSummary['participants'] > 0)
                             <div class="part-stat mb-3">
                                 <div class="part-stat-label"><i class="ti ti-discount-2 me-1"></i>Penggunaan Voucher</div>
 
@@ -1241,7 +1239,7 @@
                                 </div>
                             </div>
                         @endif
-                        @if($financeSummary)
+                        @if($canManage && $financeSummary)
                             @php $fmt = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.'); @endphp
 
                             <div class="part-stat mb-3">
@@ -1267,26 +1265,31 @@
                                         <div class="text-secondary small">menunggu bayar/konfirmasi</div>
                                     </div>
                                 </div>
+                                <hr class="my-3">
                                 @php
                                     $accountGroups = [
                                         [
-                                            'title' => 'Akun Pendapatan',
+                                            'title' => 'Pendapatan Event',
                                             'icon'  => 'ti-trending-up',
                                             'color' => 'green',
                                             'rows'  => collect($financeSummary['revenue_accounts'] ?? []),
                                         ],
                                         [
-                                            'title' => 'Akun Biaya',
+                                            'title' => 'Biaya Event',
                                             'icon'  => 'ti-trending-down',
                                             'color' => 'red',
                                             'rows'  => collect($financeSummary['expense_accounts'] ?? []),
                                         ],
                                     ];
+
+                                    $totalPendapatan = $accountGroups[0]['rows']->sum('amount');
+                                    $totalBiaya      = $accountGroups[1]['rows']->sum('amount');
+                                    $saldoEvent      = $totalPendapatan - $totalBiaya;
                                 @endphp
 
                                 <div class="row g-3 mt-1">
                                     @foreach($accountGroups as $grp)
-                                        <div class="col-12 col-md-6">
+                                        <div class="col-12 col-lg-4">
                                             <div class="border rounded p-3 h-100">
                                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                                     <div class="text-secondary small">
@@ -1297,39 +1300,53 @@
                                                     </div>
                                                 </div>
 
-                                                @forelse($grp['rows'] as $row)
-                                                    <div class="d-flex justify-content-between py-1 border-top small">
-                                                        <span>
-                                                            @if(!empty($row['code']))
-                                                                <span class="text-secondary me-1">{{ $row['code'] }}</span>
-                                                            @endif
-                                                            {{ $row['name'] }}
-                                                        </span>
-                                                        <span class="fw-semibold">{{ $fmt($row['amount']) }}</span>
-                                                    </div>
-                                                @empty
-                                                    <div class="text-secondary small fst-italic border-top pt-2">
-                                                        Belum ada data akun untuk event ini.
-                                                    </div>
-                                                @endforelse
+                                                <div style="max-height: 320px; overflow-y: auto;">
+                                                    @forelse($grp['rows'] as $row)
+                                                        <div class="d-flex justify-content-between py-1 border-top small {{ (float) $row['amount'] == 0 ? 'text-secondary' : '' }}">
+                                                            <span>
+                                                                @if(!empty($row['code']))
+                                                                    <span class="text-secondary me-1">{{ $row['code'] }}</span>
+                                                                @endif
+                                                                {{ $row['name'] }}
+                                                            </span>
+                                                            <span class="{{ (float) $row['amount'] == 0 ? '' : 'fw-semibold' }}">{{ $fmt($row['amount']) }}</span>
+                                                        </div>
+                                                    @empty
+                                                        <div class="text-secondary small fst-italic border-top pt-2">
+                                                            Belum ada akun yang terpakai di event ini.
+                                                        </div>
+                                                    @endforelse
+                                                </div>
                                             </div>
                                         </div>
                                     @endforeach
-                                </div>
-                                <hr class="my-3">
 
-                                {{-- <div class="row g-3 align-items-center">
-                                    <div class="col-md-6">
-                                        <div class="text-secondary small">Pengeluaran</div>
-                                        <div class="fw-bold fs-3 text-red">{{ $fmt($financeSummary['expenses']) }}</div>
-                                    </div>
-                                    <div class="col-md-6 text-md-end">
-                                        <div class="text-secondary small">Saldo Bersih</div>
-                                        <div class="fw-bold fs-2 {{ $financeSummary['balance'] >= 0 ? 'text-green' : 'text-red' }}">
-                                            {{ $fmt($financeSummary['balance']) }}
+                                    {{-- Saldo Event = Akun Pendapatan − Akun Biaya --}}
+                                    <div class="col-12 col-lg-4">
+                                        <div class="border rounded p-3 h-100">
+                                            <div class="text-secondary small mb-2">
+                                                <i class="ti ti-scale me-1"></i>Saldo Event
+                                            </div>
+
+                                            <div class="fw-bold fs-1 {{ $saldoEvent >= 0 ? 'text-green' : 'text-red' }}">
+                                                {{ $saldoEvent < 0 ? '− ' : '' }}{{ $fmt(abs($saldoEvent)) }}
+                                            </div>
+
+                                            <div class="text-secondary small mb-3">
+                                                {{ $saldoEvent >= 0 ? 'Surplus' : 'Defisit' }}
+                                            </div>
+
+                                            {{-- <div class="d-flex justify-content-between py-1 border-top small">
+                                                <span class="text-secondary">Akun Pendapatan</span>
+                                                <span class="fw-semibold text-green">{{ $fmt($totalPendapatan) }}</span>
+                                            </div>
+                                            <div class="d-flex justify-content-between py-1 border-top small">
+                                                <span class="text-secondary">Akun Biaya</span>
+                                                <span class="fw-semibold text-red">− {{ $fmt($totalBiaya) }}</span>
+                                            </div> --}}
                                         </div>
                                     </div>
-                                </div> --}}
+                                </div>
                             </div>
                         @endif
                         @if($genderSummary['unknown'] > 0)
@@ -1364,16 +1381,21 @@
                                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top">
                                                     <span class="fw-semibold">{{ $reg->participant_name }}</span>
 
-                                                    @if($phone !== '')
-                                                        <a href="https://wa.me/{{ $phone }}?text={{ rawurlencode($waText) }}"
-                                                        target="_blank" rel="noopener"
-                                                        class="btn btn-sm btn-outline-success">
-                                                            <i class="ti ti-brand-whatsapp me-1"></i> Ingatkan
-                                                        </a>
+                                                    @if($canManage)
+                                                        @if($phone !== '')
+                                                            <a href="https://wa.me/{{ $phone }}?text={{ rawurlencode($waText) }}"
+                                                            target="_blank" rel="noopener" class="btn btn-sm btn-outline-success">
+                                                                <i class="ti ti-brand-whatsapp me-1"></i> Ingatkan
+                                                            </a>
                                                         @elseif(!$reg->user_id)
                                                             @include('events.partials.guest-gender-form', ['registration' => $reg])
                                                         @else
-                                                        <span class="text-secondary small">Nomor HP belum diisi</span>
+                                                            <span class="text-secondary small">Nomor HP belum diisi</span>
+                                                        @endif
+                                                    @else
+                                                        <span class="text-secondary small">
+                                                            {{ $reg->user_id ? 'Belum melengkapi profil' : 'Peserta tamu' }}
+                                                        </span>
                                                     @endif
                                                 </div>
                                             @endforeach
@@ -1451,7 +1473,7 @@
             </div>
         </div>
     </div>
-    @if($canViewAll)
+    @if($canCheckIn)
 
         <div class="modal modal-blur fade" id="checkinModal" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered" role="document">

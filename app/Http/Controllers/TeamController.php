@@ -13,6 +13,7 @@ use App\Models\PostalCode;
 use Illuminate\Support\Carbon;
 use App\Models\User;
 use App\Models\Role;
+use App\Helpers\ActiveRole;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -22,15 +23,25 @@ use Illuminate\Support\Facades\Hash;
 
 class TeamController extends Controller
 {
-    
+    private function authorizeTeam(Team $team, string $permission): void
+    {
+        abort_unless(ActiveRole::hasPermission($permission), 403);
+
+        if (!ActiveRole::hasPermission('lihat daftar tim') && $team->user_id !== auth()->id()) {
+            abort(403);
+        }
+    }
     public function index(Request $request)
     {
         $auth = auth()->user();
+        abort_unless(
+            ActiveRole::hasPermission('lihat daftar tim') || ActiveRole::hasPermission('lihat data tim'),
+            403
+        );
+        $query = Team::with('user.roles');
 
-        $query = Team::with(['user.roles']);
-
-        if ($auth->can('lihat data tim') && !$auth->can('lihat daftar tim')) {
-            $query->where('user_id', $auth->id);
+        if (!ActiveRole::hasPermission('lihat daftar tim')) {
+            $query->where('user_id', auth()->id());
         }
 
         if ($request->ajax()) {
