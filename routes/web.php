@@ -177,19 +177,9 @@ Route::get('/catalog/supplier', [ProductCatalogController::class, 'supplierCatal
 Route::get('/catalog/member', [ProductCatalogController::class, 'memberCatalog'])
     ->name('catalog.member');
 
-Route::middleware(['auth', 'permission:lihat daftar investor|lihat data investor', 'activerole:Investor'])->group(function () {
-       Route::get('/investors/generate-InvestorId', [InvestorController::class, 'generateInvestorIdAjax'])->name('investors.generateInvestorId');
-     Route::resource('/investors', InvestorController::class);
-});
-
 Route::middleware(['auth', 'permission:lihat daftar mitra|lihat data mitra', 'activerole:Mitra'])->group(function () {
    Route::get('/partners/generate-ArchitectId', [PartnerController::class, 'generateArchitectIdAjax'])->name('partners.generateArchitectId');
    Route::resource('/partners', PartnerController::class);
-});
-
-Route::middleware(['auth', 'permission:lihat daftar tukang|lihat data tukang', 'activerole:Tukang'])->group(function () {
-   Route::get('/workers/generate-WorkerId', [WorkerController::class, 'generateWorkerIdAjax'])->name('workers.generateWorkerId'); 
-   Route::resource('/workers', WorkerController::class);
 });
 
 Route::get('/accounting/generate-code', [AccountingAccountController::class, 'generateCode']);
@@ -265,10 +255,8 @@ Route::post('/switch-role', [RoleSwitchController::class, 'switch'])
     ->middleware('auth')
     ->name('switch.role');
 
-route::resource('/product_colors', ProductColorController::class);
 route::resource('/event_speakers', EventSpeakerController::class);
 route::resource('/event_categories', EventCategoryController::class);
-route::resource('/product_types', ProductTypeController::class);
 
 
 Route::middleware(['auth', 'permission:lihat daftar produk'])->group(function () {
@@ -337,11 +325,6 @@ Route::prefix('admin')
         Route::post('/transactions/{transaction}/replace-proof', [TransactionController::class, 'replaceProof'])
             ->name('transactions.replace-proof');
     });
-
-Route::post('/job-items/{item}/change-supplier', [\App\Http\Controllers\JobCategoryItemController::class, 'changeSupplier']);
-Route::post('/job-items/{item}/change-uraian', 
-    [\App\Http\Controllers\JobCategoryItemController::class, 'changeUraian']
-)->name('job-items.change-uraian');
 Route::post('/notifications/{id}/read', function ($id) {
     auth()->user()->notifications()
         ->where('id', $id)
@@ -401,39 +384,6 @@ Route::post(
 
 Route::middleware(['permission:lihat daftar proyek'])->group(function () {
 
-Route::post('projects/consultations', [\App\Http\Controllers\ConsultationController::class, 'store'])
-    ->name('projects.consultations.store');
-
-Route::put('consultations/{consultation}', [\App\Http\Controllers\ConsultationController::class, 'update'])
-    ->name('consultations.update');
-
-Route::post('projects/plannings', [\App\Http\Controllers\PlanningController::class, 'store'])
-    ->name('projects.plannings.store');
-
-Route::put('plannings/{planning}', [\App\Http\Controllers\PlanningController::class, 'update'])
-    ->name('plannings.update');
-
-Route::post('projects/surveys', [\App\Http\Controllers\SurveyController::class, 'store'])
-    ->name('projects.surveys.store');
-
-Route::put('surveys/{survey}', [\App\Http\Controllers\SurveyController::class, 'update'])
-    ->name('surveys.update');
-
-Route::delete('/survey-images/{id}', [\App\Http\Controllers\SurveyImageController::class, 'destroy']);
-Route::delete('/survey-documents/{id}', [\App\Http\Controllers\SurveyDocumentController::class, 'destroy']);
-Route::delete('/survey-documentations/{id}', [\App\Http\Controllers\SurveyDocumentationController::class, 'destroy']);
-
-Route::post('projects/offers', [\App\Http\Controllers\OfferController::class, 'store'])
-    ->name('projects.offers.store');
-    
-Route::put('offers/{offer}', [\App\Http\Controllers\OfferController::class, 'update'])
-    ->name('offers.update');
-
-Route::post('/offers/{offer}/approve', [\App\Http\Controllers\OfferController::class, 'approve'])
-    ->name('offers.approve');
-
-Route::post('/offers/{offer}/reject', [\App\Http\Controllers\OfferController::class, 'reject'])
-    ->name('offers.reject');
 
 Route::post('projects/rab', [\App\Http\Controllers\RabProcessController::class, 'store'])
     ->name('projects.rab.store');
