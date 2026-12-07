@@ -46,7 +46,6 @@
         @php
             $groupLabels = ['sponsor' => 'Peserta Sponsor', 'invitation' => 'Peserta Undangan', 'regular' => 'Peserta Reguler'];
             $groups = $registrations->groupBy(fn ($r) => $r->transaction?->registration_type ?? 'regular');
-            $no = 0;
         @endphp
         <tbody>
             @foreach($groupLabels as $key => $label)
@@ -59,7 +58,7 @@
                     @foreach($groups[$key] as $reg)
                         @php $d = $reg->registered_at ?? $reg->created_at; @endphp
                         <tr>
-                            <td>{{ ++$no }}</td>
+                            <td>{{ $loop->iteration }}</td>
                             <td>{{ $reg->participant_name }}</td>
                             <td>
                                 @if(in_array((int) $reg->participant_gender, [1, 2], true))
@@ -71,7 +70,16 @@
                             <td>{{ $statusLabels[$reg->status] ?? ucfirst($reg->status) }}</td>
                             <td>{{ $reg->ticket_code }}</td>
                             <td>{{ $d ? $d->format('d/m/Y H:i') : '-' }}</td>
-                            <td>{{ $reg->status === 'attended' ? 'Sudah' : 'Belum' }}</td>
+                            <td>
+                                @if($reg->status === 'attended')
+                                    Sudah
+                                    @if($reg->checked_in_at)
+                                        <br><span class="muted">{{ \Carbon\Carbon::parse($reg->checked_in_at)->format('d/m/Y H:i') }} WIB</span>
+                                    @endif
+                                @else
+                                    Belum
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                 @endif

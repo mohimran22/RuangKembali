@@ -1917,6 +1917,14 @@
         });
         document.getElementById('typeFilterClear')
     .addEventListener('click', () => setTypeFilter(activeType));
+            document.getElementById('exportParticipantsPdf')?.addEventListener('click', function (e) {
+            e.preventDefault();
+
+            const base = '{{ route("events.participants.exportPdf", $event->id) }}';
+            window.location.href = activeType
+                ? base + '?registration_type=' + encodeURIComponent(activeType)
+                : base;
+        });
     </script>
 @endpush
 </div>

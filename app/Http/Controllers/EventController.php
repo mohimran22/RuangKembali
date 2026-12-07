@@ -1530,6 +1530,7 @@ public function participantsData(Event $event)
     $query = $this->visibleRegistrations($event, $canViewAll)
         ->leftJoin('users', 'users.id', '=', 'event_registrations.user_id')
         ->select('event_registrations.*')
+        ->where('event_registrations.status', '!=', 'cancelled')
         ->with('transaction:id,status,registration_type,complimentary_note,voucher_id,voucher_code,discount_amount');
     $type = request('registration_type');
 
@@ -1612,9 +1613,24 @@ public function participantsData(Event $event)
                 : '-';
         })
         ->orderColumn('registered', 'COALESCE(event_registrations.registered_at, event_registrations.created_at) $1')
-        ->addColumn('checkin', fn ($r) => $r->status === 'attended'
-            ? '<span class="badge bg-success"><i class="ti ti-shield-check me-1"></i>Sudah Check-in</span>'
-            : '<span class="badge bg-secondary">Belum Check-in</span>')
+        ->addColumn('checkin', function ($r) {
+            if ($r->status !== 'attended') {
+                return '<span class="badge bg-secondary">Belum Check-in</span>';
+            }
+
+            $time = $r->checked_in_at
+                ? \Carbon\Carbon::parse($r->checked_in_at)
+                : null;
+
+            $html = '<span class="badge bg-success"><i class="ti ti-shield-check me-1"></i>Sudah Check-in</span>';
+
+            if ($time) {
+                $html .= '<div class="text-secondary small mt-1">'
+                    . $time->translatedFormat('d F Y') . ' · ' . $time->format('H:i') . ' WIB</div>';
+            }
+
+            return $html;
+        })
         ->orderColumn('checkin', 'event_registrations.status $1')
         ->addColumn('certificate', function ($r) use ($event, $certReady, $myId) {
             if ($r->status !== 'attended' || ! $r->user_id || (string) $r->user_id !== (string) $myId) {
@@ -1642,6 +1658,7 @@ public function exportParticipantsPdf(Event $event)
     $query = $this->visibleRegistrations($event, $canViewAll)
         ->leftJoin('users', 'users.id', '=', 'event_registrations.user_id')
         ->select('event_registrations.*')
+        ->where('event_registrations.status', '!=', 'cancelled')
         ->with('transaction:id,status,registration_type');
 
     $type = request('registration_type');
@@ -1672,6 +1689,6 @@ public function exportParticipantsPdf(Event $event)
         'typeLabel'     => $typeLabels[$type] ?? null,
     ])->setPaper('a4', 'portrait');
 
-    return $pdf->download('daftar-peserta-' . $event->slug . '.pdf');
+    return $pdf->download('Daftar-Peserta-' . $event->slug . '.pdf');
 }
 }
