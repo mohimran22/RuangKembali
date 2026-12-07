@@ -232,11 +232,19 @@
                             id="registrationForm">
 
                             @csrf
+                            @if($registrationClosed)
+                                <div class="alert alert-warning">
+                                    <i class="ti ti-lock me-2"></i>
+                                    Pendaftaran publik sudah ditutup. Kamu hanya bisa menambahkan peserta jalur sponsor atau undangan.
+                                </div>
+                            @endif
                             @if($canGiveComplimentary && $event->event_type !== 'free')
                                 <div class="mb-4">
                                     <label class="form-label">Jenis Pendaftaran</label>
                                     <select name="registration_type" class="form-select" id="registrationType">
-                                        <option value="regular">Reguler (bayar)</option>
+                                        @unless($registrationClosed)
+                                            <option value="regular">Reguler (bayar)</option>
+                                        @endunless
                                         <option value="sponsor">Sponsor (gratis)</option>
                                         <option value="invitation">Undangan (gratis)</option>
                                     </select>
@@ -1091,7 +1099,7 @@ if (toggleGuestFormBtn) {
             openAccountBox();
         }
     });
-
+    if (typeSelect) typeSelect.dispatchEvent(new Event('change'));
     renumberParticipants();
 })();
 </script> 

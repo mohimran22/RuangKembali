@@ -32,10 +32,11 @@
                             Unduh E-Certificate
                         </a>
                     @endif --}}
-
+                    <div class="d-none d-md-block">
                     @unless($event->end_at->isPast())
                         @include('events.partials.register_button', ['class' => 'btn btn-primary'])
                     @endunless
+                    </div>
                 </div>
             </div>
         </div>

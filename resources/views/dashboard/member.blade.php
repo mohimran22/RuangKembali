@@ -108,7 +108,16 @@
                                                 @endif
                                             </div>
                                         </td>
-                                        <td><span class="badge bg-{{ $color }}-lt">{{ $label }}</span></td>
+                                        <td>
+                                            <span class="badge bg-{{ $color }}-lt">{{ $label }}</span>
+
+                                            @if($reg->status === 'attended' && $reg->checked_in_at)
+                                                @php $checkedInAt = \Carbon\Carbon::parse($reg->checked_in_at); @endphp
+                                                <div class="text-secondary small mt-1">
+                                                    Check-in {{ $checkedInAt->translatedFormat('d M Y') }} · {{ $checkedInAt->format('H:i') }} WIB
+                                                </div>
+                                            @endif
+                                        </td>
                                         <td class="text-end">
                                             @if($action && $reg->transaction_id)
                                                 <a href="{{ route('transactions.show', $reg->transaction_id) }}"

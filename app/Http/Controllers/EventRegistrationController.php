@@ -43,14 +43,23 @@ class EventRegistrationController extends Controller
 
 public function create(Event $event)
 {
-    abort_unless($event->is_published, 404);
-    $state = $event->registration_state;
+    $canGiveComplimentary = in_array(ActiveRole::name(), ['Super-Admin', 'Tim'], true);
 
-    if (! $state['open']) {
+    abort_unless($event->is_published || $canGiveComplimentary, 404);
+
+    $state = $event->registration_state;
+    $registrationClosed = ! $state['open'];
+
+    // Event yang sudah selesai tetap tertutup untuk semua jalur
+    abort_if($event->end_at->isPast(), 404);
+
+    if ($registrationClosed && ! $canGiveComplimentary) {
         return redirect()
             ->route('events.show', $event->event_code)
             ->with('error', $state['label'] . '. Pendaftaran untuk event ini sudah tidak bisa dilakukan.');
     }
+
+    // ... registration, transactionCode, missingProfile, prefillVoucher sama seperti sebelumnya ...
     $registration = EventRegistration::where('event_id', $event->id)
         ->where('user_id', auth()->id())
         ->whereNotIn('status', ['cancelled'])
@@ -58,29 +67,13 @@ public function create(Event $event)
         ->first();
 
     $transactionCode = $this->generateTransactionCode();
-
-    // Mandatory profile sementara dinonaktifkan
     $missingProfile = [];
-
-    // Hak memberikan complimentary
-    $canGiveComplimentary = in_array(
-        ActiveRole::name(),
-        ['Super-Admin', 'Tim'],
-        true
-    );
-
-    // Kode voucher dari link (?voucher=KODE). Hanya huruf, angka, dan tanda hubung yang diterima.
     $raw = request()->query('voucher');
     $prefillVoucher = is_string($raw) ? strtoupper(trim($raw)) : '';
     $prefillVoucher = preg_match('/^[A-Z0-9\-]{1,50}$/', $prefillVoucher) ? $prefillVoucher : '';
-
     return view('events.register', compact(
-        'event',
-        'registration',
-        'transactionCode',
-        'missingProfile',
-        'canGiveComplimentary',
-        'prefillVoucher'
+        'event', 'registration', 'transactionCode', 'missingProfile',
+        'canGiveComplimentary', 'prefillVoucher', 'registrationClosed'
     ));
 }
 
@@ -94,11 +87,20 @@ public function create(Event $event)
             $isComplimentary && ! in_array(ActiveRole::name(), ['Super-Admin', 'Tim'], true),
             403
         );
-        abort_unless($event->is_published, 404);
+        abort_unless($event->is_published || $isComplimentary, 404);
+        if (! $isComplimentary) {
+            if ($event->registration_open && now()->lt($event->registration_open)) {
+                return back()->with('error', 'Pendaftaran event belum dibuka.');
+            }
+
+            if ($event->registration_close && now()->gt($event->registration_close)) {
+                return back()->with('error', 'Pendaftaran event sudah ditutup.');
+            }
+        }
         $state = $event->registration_state;
 
-        if (! $state['open']) {
-            return back()->with('error', $state['label'] . '. Pendaftaran untuk event ini sudah tidak bisa dilakukan.');
+        if (! $isComplimentary && ! $state['open']) {
+            return back()->with('error', $state['label'] . '. Pendaftaran sudah tidak bisa dilakukan.');
         }
 
         $validated = $request->validate([
