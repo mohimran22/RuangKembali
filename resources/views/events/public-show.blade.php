@@ -513,7 +513,7 @@
     align-items:center;
     justify-content:center;
     gap:8px;
-    background:#b7965b;
+    background:#dccba8 !important;
     color:#fff;
     font-weight:600;
     font-size:14px;
@@ -528,7 +528,7 @@
     color:#fff;
 }
 .btn-daftar-event.is-closed {
-    background: #e9ecef;
+    background: #e9ecef !important;
     border-color: #dee2e6;
     color: #868e96;
     cursor: not-allowed;
@@ -1021,19 +1021,19 @@
             {{-- ================= SIDEBAR ================= --}}
             <aside class="event-detail-sidebar">
 
-<div class="event-sidebar-card event-sidebar-cta">
+                <div class="event-sidebar-card event-sidebar-cta">
 
-    @include('events.partials.register_button', ['class' => 'btn-daftar-event'])
+                    @include('events.partials.register_button', ['class' => 'btn-daftar-event'])
 
-    @guest
-        @if($event->registration_state['open'])
-            <p class="text-center mt-2 mb-0 small">
-                Belum punya akun? <a href="{{ route('register') }}">Daftar akun</a>
-            </p>
-        @endif
-    @endguest
+                    @guest
+                        @if($event->registration_state['open'])
+                            <p class="text-center mt-2 mb-0 small">
+                                Belum punya akun? <a href="{{ route('register') }}">Daftar akun</a>
+                            </p>
+                        @endif
+                    @endguest
 
-</div>
+                </div>
 
                 <div class="event-sidebar-card">
                     <h3><i class="ti ti-info-circle"></i> Info Event</h3>
