@@ -370,9 +370,12 @@ public function store(Request $request)
         'sponsorship_qris'     => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         'has_certificate'      => 'nullable|boolean',
         'certificate_template' => ['required_if:has_certificate,1', 'nullable', 'image', 'mimes:jpg,jpeg,png', 'max:4096'],
+        'certificate_back'        => 'nullable|image|mimes:jpg,jpeg,png|max:4096',
         'name_top'             => 'nullable|integer|between:0,100',
         'name_size'            => 'nullable|integer|between:12,100',
         'name_color'           => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        'name_left'  => 'nullable|integer|between:0,100',
+        'name_width' => 'nullable|integer|between:10,100',
     ]);
 
     DB::beginTransaction();
@@ -501,10 +504,7 @@ public function store(Request $request)
         report($e);
         return back()
             ->withInput()
-            ->with(
-                'error',
-                'Event gagal ditambahkan. Silakan coba lagi.'
-            );
+            ->with('error', 'Event gagal ditambahkan: ' . $e->getMessage());
     }
 }
 
@@ -512,17 +512,18 @@ private function generateEventCode(): string
 {
     $prefix = 'EVT' . now()->format('Y');
 
-    $last = Event::where('event_code', 'like', $prefix . '%')
+    $last = Event::withTrashed()
+        ->where('event_code', 'like', $prefix . '%')
         ->orderByDesc('event_code')
         ->first();
 
-    if (!$last) {
+    if (! $last) {
         return $prefix . '001';
     }
 
-    $number = (int) substr($last->event_code, -3) + 1;
+    $number = (int) substr($last->event_code, strlen($prefix)) + 1;
 
-    return $prefix . str_pad($number, 3, '0', STR_PAD_LEFT);
+    return $prefix . str_pad((string) $number, 3, '0', STR_PAD_LEFT);
 }
 public function edit(Event $event)
 {
@@ -691,9 +692,13 @@ public function update(Request $request, Event $event)
             Rule::requiredIf(fn () => $request->boolean('has_certificate') && ! $event->certificate?->template),
             'nullable', 'image', 'mimes:jpg,jpeg,png', 'max:4096',
         ],
+        'certificate_back'        => 'nullable|image|mimes:jpg,jpeg,png|max:4096',
+        'remove_certificate_back' => 'nullable|boolean',
         'name_top'             => 'nullable|integer|between:0,100',
         'name_size'            => 'nullable|integer|between:12,100',
         'name_color'           => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        'name_left'  => 'nullable|integer|between:0,100',
+        'name_width' => 'nullable|integer|between:10,100',
     ]);
 
     $eventStart = Carbon::parse($request->start_at);
@@ -834,7 +839,7 @@ public function update(Request $request, Event $event)
             $eventData['sponsorship_qris'] = null;
         }
         $event->update($eventData);
-        $oldCertTemplate = $this->saveCertificate($request, $event, $newFiles);
+        $oldCertFiles = $this->saveCertificate($request, $event, $newFiles);
         $event->speakers()->sync($request->speaker_ids ?? []);
         if ($request->filled('delete_gallery_ids')) {
 
@@ -953,17 +958,10 @@ public function update(Request $request, Event $event)
                 $newFiles[] = $path;
 
                 EventGallery::create([
-                    'event_id' =>
-                        $event->id,
-
-                    'image' =>
-                        $path,
-
-                    'caption' =>
-                        null,
-
-                    'sort_order' =>
-                        $lastOrder + $index + 1,
+                    'event_id' => $event->id,
+                    'image' => $path,
+                    'caption' => null,
+                    'sort_order' => $lastOrder + $index + 1,
                 ]);
             }
         }
@@ -1065,8 +1063,8 @@ public function update(Request $request, Event $event)
 
         $youtubeQuery->delete();
         DB::commit();
-        if (! empty($oldCertTemplate)) {
-            Storage::disk('public')->delete($oldCertTemplate);   // hapus file lama setelah sukses
+        foreach ($oldCertFiles as $file) {
+            Storage::disk('public')->delete($file);   // hapus file lama setelah sukses
         }
         return redirect()
             ->route('events.index')
@@ -1093,43 +1091,58 @@ public function update(Request $request, Event $event)
             );
     }
 }
-/** Mengembalikan path template lama (kalau diganti) supaya dihapus setelah commit. */
-private function saveCertificate(Request $request, Event $event, array &$newFiles): ?string
+
+/** Mengembalikan daftar path lama (yang diganti/dihapus) supaya dihapus setelah commit. */
+private function saveCertificate(Request $request, Event $event, array &$newFiles): array
 {
     $cert = $event->certificate;
 
     // Saklar mati: event ini tidak memberi sertifikat
     if (! $request->boolean('has_certificate')) {
         if ($cert) {
-            $old = $cert->template;
+            $old = array_filter([$cert->template, $cert->back_template]);
             $cert->delete();
-            return $old;           // file dihapus setelah commit
+            return $old;
         }
-        return null;
+        return [];
     }
 
     if (! $request->hasFile('certificate_template') && ! $cert) {
-        return null;
+        return [];
     }
 
     $data = array_filter([
         'name_top'   => $request->input('name_top'),
+        'name_left'  => $request->input('name_left'),
+        'name_width' => $request->input('name_width'),
         'name_size'  => $request->input('name_size'),
         'name_color' => $request->input('name_color'),
     ], fn ($v) => $v !== null);
 
-    $old = null;
+    $old = [];
 
+    // Sisi depan
     if ($request->hasFile('certificate_template')) {
         $path = $request->file('certificate_template')->store('certificates', 'public');
         $newFiles[] = $path;
         $data['template'] = $path;
-        $old = $cert?->template;
+        $old[] = $cert?->template;
+    }
+
+    // Sisi belakang (opsional)
+    if ($request->hasFile('certificate_back')) {
+        $path = $request->file('certificate_back')->store('certificates', 'public');
+        $newFiles[] = $path;
+        $data['back_template'] = $path;
+        $old[] = $cert?->back_template;
+    } elseif ($request->boolean('remove_certificate_back') && $cert?->back_template) {
+        $data['back_template'] = null;
+        $old[] = $cert->back_template;
     }
 
     $event->certificate()->updateOrCreate(['event_id' => $event->id], $data);
 
-    return $old;
+    return array_filter($old);
 }
 private function canViewAll(): bool
 {
@@ -1144,6 +1157,10 @@ private function canManage(): bool
 private function canCheckIn(): bool
 {
     return in_array(ActiveRole::name(), ['Super-Admin', 'Tim', 'Volunteer'], true);
+}
+private function canRowCheckIn(Event $event): bool
+{
+    return ActiveRole::name() === 'Super-Admin' && ! $event->isCheckinFinished();
 }
 private function visibleRegistrations(Event $event, bool $canViewAll)
 {
@@ -1168,7 +1185,8 @@ public function show(Event $event)
     $canViewAll = $this->canViewAll();
     $canManage  = $this->canManage();
     $canCheckIn = $this->canCheckIn();
-    $canRowCheckIn = ActiveRole::name() === 'Super-Admin';
+    // $canRowCheckIn = ActiveRole::name() === 'Super-Admin' && ! $event->isCheckinFinished();
+    $canRowCheckIn = $this->canRowCheckIn($event);
     abort_unless($canManage || $event->is_published, 404);
 
     $registrations = $this->visibleRegistrations($event, $canViewAll)->latest()->get();
@@ -1373,11 +1391,11 @@ public function checkinScan(Request $request, Event $event)
 {
     abort_unless($this->canCheckIn(), 403);
     if (! $event->isCheckinOpen()) {
-        return response()->json([
-            'success' => false,
-            'message' => 'Check-in baru dibuka pada hari acara ('
-                . $event->start_at->translatedFormat('d F Y') . ').',
-        ], 422);
+        $message = $event->isCheckinFinished()
+            ? 'Check-in sudah ditutup karena acara telah selesai.'
+            : 'Check-in baru dibuka pada hari acara (' . $event->start_at->translatedFormat('d F Y') . ').';
+
+        return response()->json(['success' => false, 'message' => $message], 422);
     }
     $validated = $request->validate([
         'ticket_code' => ['required', 'string', 'max:50'],
@@ -1521,7 +1539,8 @@ public function participantsData(Event $event)
     $canViewAll = $this->canViewAll();
     $canManage  = $this->canManage();
     $canCheckIn = $this->canCheckIn();
-    $canRowCheckIn = ActiveRole::name() === 'Super-Admin';
+    // $canRowCheckIn = ActiveRole::name() === 'Super-Admin' && ! $event->isCheckinFinished();
+    $canRowCheckIn = $this->canRowCheckIn($event);
     abort_unless($canManage || $event->is_published, 404);
     $event->loadMissing('certificate');
     $certReady = $event->certificate !== null && $event->end_at->isPast();
@@ -1644,9 +1663,16 @@ public function participantsData(Event $event)
                 return '<span class="text-secondary small">Tersedia setelah event selesai</span>';
             }
 
-            return '<a href="' . e(route('events.certificate', $event->slug)) . '" '
-                . 'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
-                . '<i class="ti ti-certificate me-1"></i>Unduh</a>';
+            $url = route('events.certificate', $event->slug);
+
+            return '<div class="btn-list flex-nowrap">'
+                . '<a href="' . e($url) . '" target="_blank" rel="noopener" '
+                .    'class="btn btn-sm btn-outline-success" title="Lihat E-Certificate">'
+                .    '<i class="ti ti-eye me-1"></i>Lihat</a>'
+                . '<a href="' . e($url . '?unduh=1') . '" '
+                .    'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
+                .    '<i class="ti ti-download me-1"></i>Unduh</a>'
+                . '</div>';
         })
         ->addColumn('action', function ($r) use ($canRowCheckIn) {
             if (! $canRowCheckIn || ! in_array($r->status, ['paid', 'confirmed'], true)) {

@@ -25,7 +25,11 @@ class CertificateController extends Controller
         $cert = $event->certificate;
         $path = storage_path('app/public/' . $cert->template);
         abort_unless(is_file($path), 404, 'Desain sertifikat tidak ditemukan.');
-
+        $backPath = null;
+        if ($cert->back_template) {
+            $candidate = storage_path('app/public/' . $cert->back_template);
+            $backPath = is_file($candidate) ? $candidate : null;
+        }
         if (! $registration->certificate_code) {
             do {
                 $code = Str::upper(Str::random(10));
@@ -47,18 +51,26 @@ class CertificateController extends Controller
             $size = max(16, (int) round($size * 25 / mb_strlen($name)));
         }
 
-        return Pdf::loadView('certificates.template', [
-            'path'   => $path,
-            'w'      => $w,
-            'h'      => $h,
-            'name'   => $name,
-            'size'   => $size,
-            'color'  => $cert->name_color ?? '#000000',
-            'top'    => $h * ((int) ($cert->name_top ?? 50)) / 100,
-            'code'   => $registration->certificate_code,
-            'verify' => route('certificates.verify', $registration->certificate_code),
-        ])->setPaper([0, 0, $w, $h])
-          ->download('sertifikat-' . $event->slug . '.pdf');
+        $pdf = Pdf::loadView('certificates.template', [
+            'path'     => $path,
+            'backPath' => $backPath,
+            'w'        => $w,
+            'h'        => $h,
+            'name'     => $name,
+            'size'     => $size,
+            'left'     => $w * ((int) ($cert->name_left ?? 0)) / 100,
+            'boxW'     => $w * ((int) ($cert->name_width ?? 100)) / 100,
+            'color'    => $cert->name_color ?? '#000000',
+            'top'      => $h * ((int) ($cert->name_top ?? 50)) / 100,
+            'code'     => $registration->certificate_code,
+            'verify'   => route('certificates.verify', $registration->certificate_code),
+        ])->setPaper([0, 0, $w, $h]);
+
+        $filename = 'sertifikat-' . $event->slug . '.pdf';
+
+        return $request->boolean('unduh')
+            ? $pdf->download($filename)
+            : $pdf->stream($filename);
     }
 
     public function verify(string $code)

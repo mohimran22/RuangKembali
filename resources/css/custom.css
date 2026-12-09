@@ -625,6 +625,11 @@ z-index: 1035;
     border-color:#544a1e !important;
     color:#111;
 }
+.btn-outline-success{
+    background:#544a1e !important;
+    border-color:#544a1e !important;
+    color:#111;
+}
 .badge.bg-primary{
     background:#dccba8 !important;
     color:#111;

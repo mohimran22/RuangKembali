@@ -262,10 +262,13 @@ public function isCheckinOpen(): bool
 
     return $now->betweenIncluded(
         $this->start_at->copy()->startOfDay(),
-        $this->end_at->copy()->endOfDay()
+        $this->end_at
     );
 }
-
+public function isCheckinFinished(): bool
+{
+    return now()->gt($this->end_at);
+}
 public function getRegistrationStateAttribute(): array
 {
     $closed = fn (string $label) => ['open' => false, 'label' => $label];

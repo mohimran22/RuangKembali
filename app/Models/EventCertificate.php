@@ -12,9 +12,8 @@ class EventCertificate extends Model
     protected $table = 'event_certificates';
 
     protected $fillable = [
-        'event_id',
-        'template',
-        'is_optional',
+        'event_id', 'template', 'is_optional', 'back_template',
+        'name_top', 'name_left', 'name_width', 'name_size', 'name_color',
     ];
 
     protected $casts = [

@@ -1125,7 +1125,7 @@
                                 </a>
                             @endif
 
-                            @if($canCheckIn)
+                            @if($canCheckIn && ! $event->isCheckinFinished())
                                 <button type="button"
                                         class="btn btn-success btn-sm w-100 w-md-auto"
                                         data-bs-toggle="modal"
@@ -1489,7 +1489,7 @@
             </div>
         </div>
     </div>
-    @if($canCheckIn)
+    @if($canCheckIn && ! $event->isCheckinFinished())
 
         <div class="modal modal-blur fade" id="checkinModal" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered" role="document">

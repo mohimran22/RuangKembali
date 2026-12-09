@@ -1251,7 +1251,7 @@
     </div>
 
 </div>
-                            @php $cert = $event->certificate ?? null; @endphp
+                            {{-- @php $cert = $event->certificate ?? null; @endphp
                             <div class="card mb-3">
                                 <div class="card-header"><h3 class="card-title">E-Certificate</h3></div>
                                 <div class="card-body">
@@ -1265,35 +1265,55 @@
                                     </label>
 
                                     <div id="certificate-fields" class="mt-3">
-                                        <label class="form-label">Desain sertifikat (JPG/PNG, landscape)</label>
+                                        <label class="form-label">Desain sertifikat (depan)</label>
                                         <input type="file" name="certificate_template" accept="image/png,image/jpeg" class="form-control">
                                         <div class="form-text">Kosongkan area nama di desain. Nama peserta akan ditempatkan otomatis di tengah.</div>
-
+                                        <label class="form-label mt-3">Halaman belakang (opsional, mis. rundown / event highlight)</label>
+                                        <input type="file" name="certificate_back" accept="image/png,image/jpeg" class="form-control">
+                                        <div class="form-text">Tidak ada nama peserta di sisi ini, hanya ditampilkan apa adanya.</div>
                                         @if($cert?->template)
                                             <img src="{{ asset('storage/'.$cert->template) }}" class="img-fluid rounded border mt-2" style="max-height:160px" alt="">
                                             <div class="form-text">Pilih file baru hanya jika ingin mengganti desain.</div>
                                         @endif
-
+                                        @if($cert?->back_template)
+                                            <img src="{{ asset('storage/'.$cert->back_template) }}" class="img-fluid rounded border mt-2" style="max-height:160px" alt="">
+                                            <div class="form-check mt-1">
+                                                <input type="checkbox" name="remove_certificate_back" value="1" class="form-check-input" id="remove_certificate_back">
+                                                <label for="remove_certificate_back" class="form-check-label">Hapus halaman belakang</label>
+                                            </div>
+                                        @endif
                                         <div class="row g-3 mt-1">
-                                            <div class="col-md-4">
-                                                <label class="form-label">Posisi nama (% dari atas)</label>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Posisi atas (%)</label>
                                                 <input type="number" name="name_top" min="0" max="100" class="form-control"
                                                     value="{{ old('name_top', $cert->name_top ?? 50) }}">
                                             </div>
-                                            <div class="col-md-4">
+                                            <div class="col-md-3">
+                                                <label class="form-label">Posisi kiri (%)</label>
+                                                <input type="number" name="name_left" min="0" max="100" class="form-control"
+                                                    value="{{ old('name_left', $cert->name_left ?? 0) }}">
+                                            </div>
+                                            <div class="col-md-3">
+                                                <label class="form-label">Lebar area nama (%)</label>
+                                                <input type="number" name="name_width" min="10" max="100" class="form-control"
+                                                    value="{{ old('name_width', $cert->name_width ?? 100) }}">
+                                            </div>
+                                            <div class="col-md-3">
                                                 <label class="form-label">Ukuran huruf</label>
                                                 <input type="number" name="name_size" min="12" max="100" class="form-control"
                                                     value="{{ old('name_size', $cert->name_size ?? 40) }}">
                                             </div>
-                                            <div class="col-md-4">
+                                            <div class="col-md-3">
                                                 <label class="form-label">Warna</label>
                                                 <input type="color" name="name_color" class="form-control form-control-color"
                                                     value="{{ old('name_color', $cert->name_color ?? '#000000') }}">
                                             </div>
                                         </div>
+                                        <div class="form-text">Nama dipusatkan di dalam area yang dibatasi posisi kiri dan lebar.</div>
                                     </div>
                                 </div>
-                            </div>
+                            </div> --}}
+                            @include('events._certificate', ['cert' => $event->certificate ?? null])
                             <div class="card mb-4">
                                 <div class="card-header">
                                         <div>
@@ -2136,16 +2156,5 @@ function renderYoutubeEmptyState() {
         `;
     }
 }
-</script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const toggle = document.getElementById('has_certificate');
-    const fields = document.getElementById('certificate-fields');
-    if (!toggle || !fields) return;
-
-    const sync = () => fields.classList.toggle('d-none', !toggle.checked);
-    toggle.addEventListener('change', sync);
-    sync();
-});
 </script>
 @endpush
