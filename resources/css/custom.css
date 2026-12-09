@@ -600,6 +600,11 @@ z-index: 1035;
     font-weight: 100 !important;
     color:#000 !important;
 }
+.btn-outline-primary{
+    background:#dccba8 !important;
+    font-weight: 100 !important;
+    color:#000 !important;
+}
 .card-header.bg-primary{
     background:#dccba8 !important;
     font-weight: 100 !important;

@@ -294,8 +294,6 @@
                                     @endif
                                 </div>
 
-                                {{-- Search box untuk tambah peserta --}}
-{{-- Tombol tambah peserta --}}
                                 <div class="d-flex flex-wrap gap-2 mb-3">
                                     <button type="button" class="btn btn-outline-primary flex-fill flex-md-grow-0" id="toggleAccountBoxBtn">
                                         <i class="ti ti-user-search me-1"></i>

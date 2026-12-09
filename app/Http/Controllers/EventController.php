@@ -1168,6 +1168,7 @@ public function show(Event $event)
     $canViewAll = $this->canViewAll();
     $canManage  = $this->canManage();
     $canCheckIn = $this->canCheckIn();
+    $canRowCheckIn = ActiveRole::name() === 'Super-Admin';
     abort_unless($canManage || $event->is_published, 404);
 
     $registrations = $this->visibleRegistrations($event, $canViewAll)->latest()->get();
@@ -1310,7 +1311,7 @@ public function show(Event $event)
     $canCert = (bool) $myRegistration?->canDownloadCertificate();
     $alreadyRegistered = $myRegistration !== null;
     return view('events.show', compact('event', 'registrations', 'canViewAll', 'canManage', 'genderSummary', 'unknownGender',
-        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary', 'canCheckIn'
+        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary', 'canCheckIn', 'canRowCheckIn'
     ));
 }
 public function destroy(Event $event)
@@ -1519,6 +1520,8 @@ public function participantsData(Event $event)
 {
     $canViewAll = $this->canViewAll();
     $canManage  = $this->canManage();
+    $canCheckIn = $this->canCheckIn();
+    $canRowCheckIn = ActiveRole::name() === 'Super-Admin';
     abort_unless($canManage || $event->is_published, 404);
     $event->loadMissing('certificate');
     $certReady = $event->certificate !== null && $event->end_at->isPast();
@@ -1645,7 +1648,17 @@ public function participantsData(Event $event)
                 . 'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
                 . '<i class="ti ti-certificate me-1"></i>Unduh</a>';
         })
-        ->rawColumns(['participant', 'gender', 'payment', 'ticket_code', 'registered', 'checkin', 'certificate'])
+        ->addColumn('action', function ($r) use ($canRowCheckIn) {
+            if (! $canRowCheckIn || ! in_array($r->status, ['paid', 'confirmed'], true)) {
+                return '';
+            }
+
+            return '<button type="button" class="btn btn-sm btn-success btn-row-checkin"'
+                . ' data-code="' . e($r->ticket_code) . '"'
+                . ' data-name="' . e($r->participant_name) . '">'
+                . '<i class="ti ti-user-check me-1"></i>Check-in</button>';
+        })
+        ->rawColumns(['participant', 'gender', 'payment', 'ticket_code', 'registered', 'checkin', 'certificate', 'action'])
         ->make(true);
 }
 

@@ -1437,6 +1437,9 @@
                                     @if($event->certificate)
                                         <th>E-Certificate</th>
                                     @endif
+                                    @if($canRowCheckIn)
+                                        <th></th>
+                                    @endif
                                 </tr>
                             </thead>
                         </table>
@@ -1530,6 +1533,10 @@
                                 Masukkan atau scan kode tiket, lalu tekan Enter atau klik Cari untuk menampilkan data peserta.
                             </div>
                         </div>
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="checkinAutoSwitch" checked>
+                            <label class="form-check-label" for="checkinAutoSwitch">Check-in otomatis setelah scan</label>
+                        </div>
                         <button type="button" class="btn btn-outline-primary w-100 mt-2" id="startScanBtn">
                             <i class="ti ti-camera me-1"></i> Scan dengan Kamera
                         </button>
@@ -1606,26 +1613,124 @@
                 let foundTicketCode = null;
                 let foundEligible = false;
                 let scanner = null;
-                const readerEl = document.getElementById('qr-reader');
+                let scanBusy = false;
+                let lastCode = null;
+                let lastAt = 0;
 
-                document.getElementById('startScanBtn').addEventListener('click', async () => {
+                const readerEl   = document.getElementById('qr-reader');
+                const autoSwitch = document.getElementById('checkinAutoSwitch');
+                const startBtn   = document.getElementById('startScanBtn');
+
+                function normalizeScan(text) {
+                    let v = (text || '').trim();
+
+                    // Kalau isi QR berupa tautan, ambil parameter kodenya bila ada
+                    if (/^https?:\/\//i.test(v)) {
+                        try {
+                            const u = new URL(v);
+                            v = u.searchParams.get('ticket_code') || u.searchParams.get('code') || v;
+                        } catch (e) { /* biarkan apa adanya */ }
+                    }
+
+                    return v.toUpperCase();
+                }
+
+                function beep(ok) {
+                    try {
+                        const ctx  = new (window.AudioContext || window.webkitAudioContext)();
+                        const osc  = ctx.createOscillator();
+                        const gain = ctx.createGain();
+
+                        osc.frequency.value = ok ? 880 : 220;
+                        gain.gain.value = 0.08;
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start();
+                        osc.stop(ctx.currentTime + (ok ? 0.12 : 0.3));
+                        osc.onended = () => ctx.close();
+                    } catch (e) { /* tanpa suara pun tidak apa-apa */ }
+
+                    if (navigator.vibrate) navigator.vibrate(ok ? 120 : [120, 80, 120]);
+                }
+
+                async function onScan(decodedText) {
+                    const code = normalizeScan(decodedText);
+                    const now  = Date.now();
+
+                    // Abaikan pindaian ganda: sedang diproses, atau kode yang sama dalam 4 detik
+                    if (scanBusy || (code === lastCode && now - lastAt < 4000)) return;
+
+                    scanBusy = true;
+                    lastCode = code;
+                    lastAt   = now;
+
+                    ticketInput.value = code;
+
+                    await searchTicket();
+
+                    if (autoSwitch.checked && foundEligible) {
+                        await submitCheckin();
+                    }
+
+                    const ok = autoSwitch.checked
+                        ? (!resultBox.classList.contains('d-none') && resultAlert.classList.contains('alert-success'))
+                        : foundEligible;
+
+                    beep(ok);
+
+                    // Jeda singkat supaya hasilnya terbaca, lalu siap untuk tiket berikutnya
+                    setTimeout(() => { scanBusy = false; }, 1800);
+                }
+
+                async function startScanner() {
+                    if (scanner) return;   // cegah dua pemindai berjalan bersamaan
+
+                    if (!window.isSecureContext) {
+                        showResult(false, 'Kamera tidak tersedia', 'Pemindai kamera hanya berfungsi lewat HTTPS. Gunakan kolom kode tiket.');
+                        ticketInput.focus();
+                        return;
+                    }
+
                     readerEl.classList.remove('d-none');
                     scanner = new Html5Qrcode('qr-reader');
-                    await scanner.start(
-                        { facingMode: 'environment' },
-                        { fps: 10, qrbox: 220 },
-                        (decodedText) => {
-                            ticketInput.value = decodedText.trim();
-                            stopScanner();
-                            searchTicket();           // otomatis tampilkan data peserta
-                        }
-                    );
-                });
+
+                    try {
+                        await scanner.start(
+                            { facingMode: 'environment' },
+                            { fps: 10, qrbox: { width: 240, height: 240 } },
+                            onScan,
+                            () => {}           // abaikan galat "belum ada QR di layar"
+                        );
+                        startBtn.classList.add('d-none');
+                    } catch (err) {
+                        scanner = null;
+                        readerEl.classList.add('d-none');
+                        startBtn.classList.remove('d-none');
+
+                        const denied = err && /permission|denied|notallowed/i.test(String(err));
+
+                        showResult(
+                            false,
+                            'Kamera tidak bisa dibuka',
+                            denied
+                                ? 'Izin kamera ditolak. Izinkan kamera di pengaturan browser, lalu tekan "Aktifkan kamera".'
+                                : 'Kamera tidak ditemukan atau sedang dipakai aplikasi lain. Gunakan kolom kode tiket.'
+                        );
+                        ticketInput.focus();
+                    }
+                }
 
                 async function stopScanner() {
-                    if (scanner) { await scanner.stop(); scanner.clear(); scanner = null; }
+                    if (scanner) {
+                        try { await scanner.stop(); scanner.clear(); } catch (e) { /* sudah berhenti */ }
+                        scanner = null;
+                    }
                     readerEl.classList.add('d-none');
+                    startBtn.classList.remove('d-none');
+                    scanBusy = false;
                 }
+
+                startBtn.addEventListener('click', startScanner);
 
                 // matikan kamera saat modal ditutup
                 modalEl.addEventListener('hidden.bs.modal', stopScanner);
@@ -1783,7 +1888,7 @@
                 if (modalEl) {
                     modalEl.addEventListener('shown.bs.modal', function () {
                         resetModalState();
-                        ticketInput.focus();
+                        startScanner();     // kamera lebih dulu; kolom kode tetap bisa dipakai kapan saja
                     });
                 }
             });
@@ -1881,6 +1986,9 @@
                     @if($event->certificate)
                     { data: 'certificate', name: 'certificate', orderable: false, searchable: false },
                     @endif
+                    @if($canRowCheckIn)
+                    { data: 'action', name: 'action', orderable: false, searchable: false }
+                    @endif
                 ],
                 language: {
                     search: 'Cari:',
@@ -1893,6 +2001,49 @@
                     paginate: { previous: '‹', next: '›' },
                 },
             });
+            $(document).on('click', '.btn-row-checkin', async function () {
+            const btn  = this;
+            const code = btn.dataset.code;
+            const name = btn.dataset.name;
+
+            const confirmed = await Swal.fire({
+                title: 'Check-in peserta?',
+                text: name,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, check-in',
+                cancelButtonText: 'Batal',
+            });
+
+            if (!confirmed.isConfirmed) return;
+
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('{{ route("events.participants.checkinScan", $event->id) }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    },
+                    body: JSON.stringify({ ticket_code: code }),
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    Swal.fire({ icon: 'success', title: 'Check-in berhasil', text: name, timer: 1500, showConfirmButton: false });
+                    participantsTable.ajax.reload(null, false);
+                } else {
+                    btn.disabled = false;
+                    Swal.fire('Check-in gagal', data.message ?? 'Tidak bisa melakukan check-in.', 'error');
+                }
+            } catch (e) {
+                btn.disabled = false;
+                Swal.fire('Terjadi kesalahan', 'Gagal menghubungi server. Coba lagi.', 'error');
+            }
+        });
         });
         function setTypeFilter(type) {
             activeType = (activeType === type) ? null : type;   // klik lagi = matikan filter
