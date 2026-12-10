@@ -93,7 +93,7 @@ class DashboardController extends Controller
             ->sum('credit');
 
         return view('dashboard.index', compact(
-            'events', 'totalEvent', 'upcomingEvent', 'totalRegistration', 'totalCheckedIn', 'totalPending', 'totalConfirming',
+            'user', 'events', 'totalEvent', 'upcomingEvent', 'totalRegistration', 'totalCheckedIn', 'totalPending', 'totalConfirming',
             'cashAccounts', 'totalCashBank', 'cashInThisMonth', 'cashOutThisMonth', 'monthlyRevenue'
         ));
     }
@@ -174,6 +174,7 @@ class DashboardController extends Controller
     private function memberDashboard($user)
 {
     // Event yang saya daftar
+    $user = auth()->user();
     $myRegistrations = EventRegistration::with('event:id,slug,name,start_at,end_at,location,quota', 'transaction:id,status')
         ->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('registered_by', $user->id))
         ->latest('registered_at')
@@ -188,7 +189,7 @@ class DashboardController extends Controller
         ->orderBy('start_at')
         ->get();
 
-    return view('dashboard.member', compact('myRegistrations', 'ongoingEvents'));
+    return view('dashboard.member', compact('myRegistrations', 'ongoingEvents', 'user'));
 }
 
         private function buildGroupedAccounts(\Closure $journalFilter)

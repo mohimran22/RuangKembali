@@ -255,7 +255,7 @@ class MembersController extends Controller
         'account_number' => 'nullable|string|max:50',
         'account_holder' => 'nullable|string|max:50',
         'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-
+        'title' => 'nullable|in:1,2,3',
         'nic' => 'required|unique:customers,nic',
         'shipping_name' => 'nullable|string|max:255',
         'shipping_phone' => 'nullable|string|max:20',
@@ -319,6 +319,7 @@ class MembersController extends Controller
                 'postal_code_id' => $validated['user_postal_code_id'],
                 'email' => $validated['email'],
                 'email_verified_at' => now(),
+                'title' => $validated['title'] ?? null,
                 'password' => Hash::make($password),
                 'phone' => $validated['phone'] ?? null,
                 'gender' => $validated['gender'] ?? null,
@@ -454,7 +455,7 @@ public function update(Request $request, Customer $member)
         'account_number' => 'nullable|string|max:50',
         'account_holder' => 'nullable|string|max:50',
         'photo' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-
+        'title' => 'nullable|in:1,2,3',
         // --- data customer ---
         'nic' => 'nullable|string|max:50|unique:customers,nic,' . $customer->id,
         'shipping_name' => 'nullable|string|max:255',
@@ -527,6 +528,7 @@ public function update(Request $request, Customer $member)
                 'account_number' => $validated['account_number'] ?? null,
                 'account_holder' => $validated['account_holder'] ?? null,
                 'photo' => $validated['photo'] ?? $user->photo,
+                'title' => $validated['title'] ?? null,
             ]);
 
             // Peran hanya boleh ditambah oleh pengelola

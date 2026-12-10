@@ -74,7 +74,8 @@ public function activeRole()
         'active_role',
         'identity_photo',
         'is_speakers',
-        'email_verified_at'
+        'email_verified_at',
+        'title'
     ];
 
     /**
@@ -155,7 +156,14 @@ public function speakingEvents()
         2 => 'Perempuan',
     ][$this->gender] ?? 'Tidak diketahui';
     }
-
+        public function getReadableTitleAttribute()
+    {
+    return [
+        1 => 'Bapak',
+        2 => 'Ibu',
+        3 => 'Kak',
+    ][$this->title] ?? 'Kak';
+    }
 public function setActiveRoleAttribute($value)
 {
     // Larangan nilai angka

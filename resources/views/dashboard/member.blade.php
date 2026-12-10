@@ -17,17 +17,38 @@
         };
     };
 @endphp
+<style>
+    .member-greeting {
+        text-align: center;
+        margin: 4rem 0 1.75rem;
+    }
+    .member-greeting h2 {
+        margin: 0 0 .25rem;
+        font-size: clamp(1.25rem, 1.1rem + .8vw, 1.625rem);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+    }
+    .member-greeting .member-greeting-sub {
+        font-size: .9375rem;
+        color: var(--tblr-secondary);
+    }
 
+    /* Layar kecil: header melayang lebih tinggi, jadi judul diturunkan */
+    @media (max-width: 991.98px) {
+        .member-greeting {
+            margin-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+        }
+    }
+</style>
 <div class="page-body">
-    <div class="container-xl pt-4">
+    <div class="container-xl">
 
-        <h2 class="text-center mb-4 pt-5">
-            Selamat Datang {{ auth()->user()->fullname }} di Sistem Ruang Kembali
-        </h2>
+        <div class="member-greeting">
+            <h2>Assalamualaikum, {{ $user->readable_title }} {{ $user->fullname ?: 'Member' }}</h2>
+            <div class="member-greeting-sub">Selamat Datang di Sistem Ruang Kembali</div>
+        </div>
 
         <div class="row g-4">
-
-            {{-- ============ EVENT BERLANGSUNG ============ --}}
             <div class="col-12">
                 <div class="card shadow-sm border-0 rounded-4">
                     <div class="card-header"><h5 class="mb-0">🔴 Event Sedang Berlangsung</h5></div>
@@ -57,8 +78,6 @@
                     </div>
                 </div>
             </div>
-
-            {{-- ============ EVENT SAYA ============ --}}
             <div class="col-12">
                 <div class="card shadow-sm border-0 rounded-4">
                     <div class="card-header"><h5 class="mb-0">🎟 Event yang Saya Daftar</h5></div>
