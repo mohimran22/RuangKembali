@@ -27,6 +27,7 @@
     <div class="sub">
         {{ $event->start_at->translatedFormat('d F Y') }}
         @if($typeLabel) · Jenis: {{ $typeLabel }} @endif
+        @if(!empty($voucherLabel)) · Voucher: {{ $voucherLabel }} @endif
         · Total {{ $registrations->count() }} peserta
         · Dicetak {{ now()->translatedFormat('d F Y H:i') }} WIB
     </div>

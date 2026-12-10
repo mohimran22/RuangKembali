@@ -1566,6 +1566,11 @@ public function participantsData(Event $event)
             }
         });
     }
+    $voucher = request('voucher_code');
+
+    if ($canManage && filled($voucher)) {
+        $query->whereHas('transaction', fn ($t) => $t->where('voucher_code', $voucher));
+    }
     return DataTables::eloquent($query)
         ->addIndexColumn()
         ->addColumn('participant', function ($r) use ($canViewAll) {
@@ -1712,6 +1717,13 @@ public function exportParticipantsPdf(Event $event)
         });
     }
 
+    // Filter voucher: harus sebelum ->get()
+    $voucher = request('voucher_code');
+
+    if ($canManage && filled($voucher)) {
+        $query->whereHas('transaction', fn ($t) => $t->where('voucher_code', $voucher));
+    }
+
     $typeOrder = ['sponsor' => 0, 'invitation' => 1, 'regular' => 2];
 
     $registrations = $query
@@ -1726,6 +1738,7 @@ public function exportParticipantsPdf(Event $event)
         'event'         => $event,
         'registrations' => $registrations,
         'typeLabel'     => $typeLabels[$type] ?? null,
+        'voucherLabel'  => ($canManage && filled($voucher)) ? $voucher : null,
     ])->setPaper('a4', 'portrait');
 
     return $pdf->download('Daftar-Peserta-' . $event->slug . '.pdf');

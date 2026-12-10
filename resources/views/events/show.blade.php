@@ -1160,6 +1160,9 @@
                             border-color: var(--tblr-primary);
                             box-shadow: 0 0 0 .15rem rgba(var(--tblr-primary-rgb), .25);
                         }
+                        .voucher-filter { cursor: pointer; transition: box-shadow .15s; }
+                        .voucher-filter:hover { box-shadow: 0 0 0 .15rem rgba(var(--tblr-green-rgb), .25); }
+                        .voucher-filter.active { background: var(--tblr-green) !important; color: #fff !important; }
                         @media (min-width: 768px) {
                             .w-md-auto { width: auto !important; }
                         }
@@ -1241,7 +1244,14 @@
                                         <tbody>
                                             @foreach($voucherSummary['breakdown'] as $row)
                                                 <tr>
-                                                    <td><span class="badge bg-green-lt">{{ $row['code'] }}</span></td>
+                                                    <td>
+                                                        <button type="button"
+                                                                class="badge bg-green-lt border-0 voucher-filter"
+                                                                data-voucher="{{ $row['code'] }}"
+                                                                title="Klik untuk memfilter peserta">
+                                                            {{ $row['code'] }}
+                                                        </button>
+                                                    </td>
                                                     <td class="text-end">{{ $row['transactions'] }}</td>
                                                     <td class="text-end">{{ $row['participants'] }}</td>
                                                     <td class="text-end">Rp {{ number_format($row['discount'], 0, ',', '.') }}</td>
@@ -1971,7 +1981,8 @@
                 ajax: {
                     url: '{{ route("events.participants.data", $event->id) }}',
                     data: function (d) {
-                        if (activeType) d.registration_type = activeType;
+                        if (activeType)    d.registration_type = activeType;
+                        if (activeVoucher) d.voucher_code = activeVoucher;
                     },
                 },
                 order: [[5, 'desc']],
@@ -2045,37 +2056,64 @@
             }
         });
         });
-        function setTypeFilter(type) {
-            activeType = (activeType === type) ? null : type;   // klik lagi = matikan filter
+let activeVoucher = null;
 
-            document.querySelectorAll('.part-stat-filter').forEach(el =>
-                el.classList.toggle('active', el.dataset.type === activeType));
+function applyFilters() {
+    document.querySelectorAll('.part-stat-filter').forEach(el =>
+        el.classList.toggle('active', el.dataset.type === activeType));
+    document.querySelectorAll('.voucher-filter').forEach(el =>
+        el.classList.toggle('active', el.dataset.voucher === activeVoucher));
 
-            const info = document.getElementById('typeFilterInfo');
-            info.classList.toggle('d-none', !activeType);
-            info.classList.toggle('d-flex', !!activeType);
-            document.getElementById('typeFilterLabel').textContent = typeLabels[activeType] ?? '';
+    const labels = [];
+    if (activeType)    labels.push(typeLabels[activeType]);
+    if (activeVoucher) labels.push('voucher ' + activeVoucher);
 
-            participantsTable?.ajax.reload();   // otomatis kembali ke halaman 1
+    const info = document.getElementById('typeFilterInfo');
+    const show = labels.length > 0;
+    info.classList.toggle('d-none', !show);
+    info.classList.toggle('d-flex', show);
+    document.getElementById('typeFilterLabel').textContent = labels.join(' · ');
 
-            document.getElementById('participantsTable')
-                .scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        document.querySelectorAll('.part-stat-filter').forEach(el => {
-            el.addEventListener('click', () => setTypeFilter(el.dataset.type));
-            el.addEventListener('keydown', e => {
-                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTypeFilter(el.dataset.type); }
-            });
-        });
-        document.getElementById('typeFilterClear')
-    .addEventListener('click', () => setTypeFilter(activeType));
-            document.getElementById('exportParticipantsPdf')?.addEventListener('click', function (e) {
+    participantsTable?.ajax.reload();   // otomatis kembali ke halaman 1
+
+    document.getElementById('participantsTable')
+        .scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function setTypeFilter(type) {
+    activeType = (activeType === type) ? null : type;
+    applyFilters();
+}
+
+function setVoucherFilter(code) {
+    activeVoucher = (activeVoucher === code) ? null : code;   // klik lagi = matikan
+    applyFilters();
+}
+
+document.querySelectorAll('.part-stat-filter').forEach(el => {
+    el.addEventListener('click', () => setTypeFilter(el.dataset.type));
+    el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTypeFilter(el.dataset.type); }
+    });
+});
+
+document.querySelectorAll('.voucher-filter').forEach(el =>
+    el.addEventListener('click', () => setVoucherFilter(el.dataset.voucher)));
+
+document.getElementById('typeFilterClear').addEventListener('click', () => {
+    activeType = null;
+    activeVoucher = null;
+    applyFilters();
+});
+        document.getElementById('exportParticipantsPdf')?.addEventListener('click', function (e) {
             e.preventDefault();
 
+            const params = new URLSearchParams();
+            if (activeType)    params.set('registration_type', activeType);
+            if (activeVoucher) params.set('voucher_code', activeVoucher);
+
             const base = '{{ route("events.participants.exportPdf", $event->id) }}';
-            window.location.href = activeType
-                ? base + '?registration_type=' + encodeURIComponent(activeType)
-                : base;
+            window.location.href = params.toString() ? base + '?' + params : base;
         });
     </script>
 @endpush
