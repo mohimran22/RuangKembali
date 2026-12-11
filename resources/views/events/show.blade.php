@@ -1160,6 +1160,15 @@
                             border-color: var(--tblr-primary);
                             box-shadow: 0 0 0 .15rem rgba(var(--tblr-primary-rgb), .25);
                         }
+                        .part-stat-filter,
+                        .part-stat-filter-gender { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+                        .part-stat-filter:hover,
+                        .part-stat-filter-gender:hover { border-color: var(--tblr-primary); }
+                        .part-stat-filter.active,
+                        .part-stat-filter-gender.active {
+                            border-color: var(--tblr-primary);
+                            box-shadow: 0 0 0 .15rem rgba(var(--tblr-primary-rgb), .25);
+                        }
                         .voucher-filter { cursor: pointer; transition: box-shadow .15s; }
                         .voucher-filter:hover { box-shadow: 0 0 0 .15rem rgba(var(--tblr-green-rgb), .25); }
                         .voucher-filter.active { background: var(--tblr-green) !important; color: #fff !important; }
@@ -1187,13 +1196,13 @@
                                 </div>
                             </div>
                             <div class="col-6 col-lg-3">
-                                <div class="part-stat">
+                                <div class="part-stat part-stat-filter-gender" data-gender="1" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-gender-male me-1"></i>Laki-laki</div>
                                     <div class="part-stat-value text-blue">{{ $genderSummary['male'] }}</div>
                                 </div>
                             </div>
                             <div class="col-6 col-lg-3">
-                                <div class="part-stat">
+                                <div class="part-stat part-stat-filter-gender" data-gender="2" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-gender-female me-1"></i>Perempuan</div>
                                     <div class="part-stat-value text-pink">{{ $genderSummary['female'] }}</div>
                                 </div>
@@ -1983,6 +1992,7 @@
                     data: function (d) {
                         if (activeType)    d.registration_type = activeType;
                         if (activeVoucher) d.voucher_code = activeVoucher;
+                        if (activeGender)  d.gender = activeGender;
                     },
                 },
                 order: [[5, 'desc']],
@@ -2056,64 +2066,78 @@
             }
         });
         });
-let activeVoucher = null;
+        let activeVoucher = null;
+        let activeGender = null;
+        const genderLabels = { '1': 'laki-laki', '2': 'perempuan' };
+        function applyFilters() {
+            document.querySelectorAll('.part-stat-filter').forEach(el =>
+                el.classList.toggle('active', el.dataset.type === activeType));
+            document.querySelectorAll('.part-stat-filter-gender').forEach(el =>
+                el.classList.toggle('active', el.dataset.gender === activeGender));
+            document.querySelectorAll('.voucher-filter').forEach(el =>
+                el.classList.toggle('active', el.dataset.voucher === activeVoucher));
 
-function applyFilters() {
-    document.querySelectorAll('.part-stat-filter').forEach(el =>
-        el.classList.toggle('active', el.dataset.type === activeType));
-    document.querySelectorAll('.voucher-filter').forEach(el =>
-        el.classList.toggle('active', el.dataset.voucher === activeVoucher));
+            const labels = [];
+            if (activeType)    labels.push(typeLabels[activeType]);
+            if (activeGender)  labels.push(genderLabels[activeGender]);
+            if (activeVoucher) labels.push('voucher ' + activeVoucher);
 
-    const labels = [];
-    if (activeType)    labels.push(typeLabels[activeType]);
-    if (activeVoucher) labels.push('voucher ' + activeVoucher);
+            const info = document.getElementById('typeFilterInfo');
+            const show = labels.length > 0;
+            info.classList.toggle('d-none', !show);
+            info.classList.toggle('d-flex', show);
+            document.getElementById('typeFilterLabel').textContent = labels.join(' · ');
 
-    const info = document.getElementById('typeFilterInfo');
-    const show = labels.length > 0;
-    info.classList.toggle('d-none', !show);
-    info.classList.toggle('d-flex', show);
-    document.getElementById('typeFilterLabel').textContent = labels.join(' · ');
+            participantsTable?.ajax.reload();
 
-    participantsTable?.ajax.reload();   // otomatis kembali ke halaman 1
+            document.getElementById('participantsTable')
+                .scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
 
-    document.getElementById('participantsTable')
-        .scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
+        function setTypeFilter(type) {
+            activeType = (activeType === type) ? null : type;
+            applyFilters();
+        }
 
-function setTypeFilter(type) {
-    activeType = (activeType === type) ? null : type;
-    applyFilters();
-}
+        function setVoucherFilter(code) {
+            activeVoucher = (activeVoucher === code) ? null : code;   // klik lagi = matikan
+            applyFilters();
+        }
+        function setGenderFilter(g) {
+            activeGender = (activeGender === g) ? null : g;   // klik lagi = matikan
+            applyFilters();
+        }
+        document.querySelectorAll('.part-stat-filter').forEach(el => {
+            el.addEventListener('click', () => setTypeFilter(el.dataset.type));
+            el.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTypeFilter(el.dataset.type); }
+            });
+        });
 
-function setVoucherFilter(code) {
-    activeVoucher = (activeVoucher === code) ? null : code;   // klik lagi = matikan
-    applyFilters();
-}
-
-document.querySelectorAll('.part-stat-filter').forEach(el => {
-    el.addEventListener('click', () => setTypeFilter(el.dataset.type));
-    el.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTypeFilter(el.dataset.type); }
-    });
-});
-
-document.querySelectorAll('.voucher-filter').forEach(el =>
-    el.addEventListener('click', () => setVoucherFilter(el.dataset.voucher)));
-
-document.getElementById('typeFilterClear').addEventListener('click', () => {
-    activeType = null;
-    activeVoucher = null;
-    applyFilters();
-});
+        document.querySelectorAll('.voucher-filter').forEach(el =>
+            el.addEventListener('click', () => setVoucherFilter(el.dataset.voucher)));
+        document.querySelectorAll('.part-stat-filter-gender').forEach(el => {
+            el.addEventListener('click', () => setGenderFilter(el.dataset.gender));
+            el.addEventListener('keydown', e => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGenderFilter(el.dataset.gender); }
+            });
+        });
+        document.getElementById('typeFilterClear').addEventListener('click', () => {
+            activeType = null;
+            activeVoucher = null;
+            activeGender = null;
+            applyFilters();
+        });
         document.getElementById('exportParticipantsPdf')?.addEventListener('click', function (e) {
             e.preventDefault();
 
             const params = new URLSearchParams();
             if (activeType)    params.set('registration_type', activeType);
             if (activeVoucher) params.set('voucher_code', activeVoucher);
+            if (activeGender)  params.set('gender', activeGender);
 
             const base = '{{ route("events.participants.exportPdf", $event->id) }}';
-            window.location.href = params.toString() ? base + '?' + params : base;
+            window.open(params.toString() ? base + '?' + params : base, '_blank', 'noopener');
         });
     </script>
 @endpush

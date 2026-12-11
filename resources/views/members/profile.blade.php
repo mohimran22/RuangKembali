@@ -222,11 +222,11 @@
                             </section>
 
                             {{-- Tombol Aksi --}}
-                            <div class="text-center mt-4">
-                                <button type="submit" class="btn btn-primary px-4">
-                                    <i class="ti ti-device-floppy me-1"></i> Simpan & Kirim
+                            <div class="d-flex flex-column flex-sm-row justify-content-center gap-2 mt-4">
+                                <button type="submit" class="btn btn-warning px-4">
+                                    <i class="ti ti-device-floppy me-1"></i> Simpan &amp; Kirim
                                 </button>
-                                <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary px-4 ms-2">
+                                <a href="{{ route('dashboard') }}" class="btn btn-outline-secondary px-4">
                                     <i class="ti ti-arrow-left me-1"></i> Kembali
                                 </a>
                             </div>

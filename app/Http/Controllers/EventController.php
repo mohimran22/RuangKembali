@@ -1571,6 +1571,11 @@ public function participantsData(Event $event)
     if ($canManage && filled($voucher)) {
         $query->whereHas('transaction', fn ($t) => $t->where('voucher_code', $voucher));
     }
+    $gender = request('gender');
+
+    if (in_array($gender, ['1', '2'], true)) {
+        $query->whereRaw("($genderExpr) = ?", [(int) $gender]);
+    }
     return DataTables::eloquent($query)
         ->addIndexColumn()
         ->addColumn('participant', function ($r) use ($canViewAll) {
@@ -1703,7 +1708,7 @@ public function exportParticipantsPdf(Event $event)
         ->leftJoin('users', 'users.id', '=', 'event_registrations.user_id')
         ->select('event_registrations.*')
         ->where('event_registrations.status', '!=', 'cancelled')
-        ->with('transaction:id,status,registration_type');
+        ->with('transaction:id,status,registration_type,complimentary_note');
 
     $type = request('registration_type');
 
@@ -1723,7 +1728,14 @@ public function exportParticipantsPdf(Event $event)
     if ($canManage && filled($voucher)) {
         $query->whereHas('transaction', fn ($t) => $t->where('voucher_code', $voucher));
     }
+    $gender = request('gender');
 
+    if (in_array($gender, ['1', '2'], true)) {
+        $genderExpr = 'CASE WHEN event_registrations.user_id IS NOT NULL
+                            THEN users.gender ELSE event_registrations.guest_gender END';
+
+        $query->whereRaw("($genderExpr) = ?", [(int) $gender]);
+    }
     $typeOrder = ['sponsor' => 0, 'invitation' => 1, 'regular' => 2];
 
     $registrations = $query
@@ -1734,13 +1746,17 @@ public function exportParticipantsPdf(Event $event)
 
     $typeLabels = ['regular' => 'Reguler', 'sponsor' => 'Sponsor', 'invitation' => 'Undangan'];
 
+    $genderLabels = ['1' => 'Laki-laki', '2' => 'Perempuan'];
+
     $pdf = Pdf::loadView('events.pdf.participants', [
         'event'         => $event,
         'registrations' => $registrations,
         'typeLabel'     => $typeLabels[$type] ?? null,
         'voucherLabel'  => ($canManage && filled($voucher)) ? $voucher : null,
+        'genderLabel'   => $genderLabels[$gender] ?? null,
+        'showNote'      => $canViewAll,
     ])->setPaper('a4', 'portrait');
 
-    return $pdf->download('Daftar-Peserta-' . $event->slug . '.pdf');
+    return $pdf->stream('Daftar-Peserta-' . $event->slug . '.pdf');
 }
 }

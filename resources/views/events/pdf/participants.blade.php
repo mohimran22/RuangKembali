@@ -20,6 +20,7 @@
         tr { page-break-inside: avoid; }
         .muted { color: #888; }
         .group-row { background: #e4dac6; font-weight: bold; }
+        .note { font-size: 8px; color: #777; font-style: italic; margin-top: 2px; }
     </style>
 </head>
 <body>
@@ -28,6 +29,7 @@
         {{ $event->start_at->translatedFormat('d F Y') }}
         @if($typeLabel) · Jenis: {{ $typeLabel }} @endif
         @if(!empty($voucherLabel)) · Voucher: {{ $voucherLabel }} @endif
+        @if(!empty($genderLabel)) · Jenis Kelamin: {{ $genderLabel }} @endif
         · Total {{ $registrations->count() }} peserta
         · Dicetak {{ now()->translatedFormat('d F Y H:i') }} WIB
     </div>
@@ -60,7 +62,12 @@
                         @php $d = $reg->registered_at ?? $reg->created_at; @endphp
                         <tr>
                             <td>{{ $loop->iteration }}</td>
-                            <td>{{ $reg->participant_name }}</td>
+                            <td>
+                                {{ $reg->participant_name }}
+                                @if($showNote && $reg->transaction?->complimentary_note)
+                                    <div class="note">{{ $reg->transaction->complimentary_note }}</div>
+                                @endif
+                            </td>
                             <td>
                                 @if(in_array((int) $reg->participant_gender, [1, 2], true))
                                     {{ $reg->participant_gender_label }}

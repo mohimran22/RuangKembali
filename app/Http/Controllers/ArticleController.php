@@ -9,6 +9,7 @@ use Artesaos\SEOTools\Facades\OpenGraph;
 use Artesaos\SEOTools\Facades\SEOMeta;
 use Artesaos\SEOTools\Facades\TwitterCard;
 use Illuminate\Support\Str;
+use Illuminate\Http\Request;
 
 class ArticleController extends Controller
 {
@@ -30,13 +31,13 @@ class ArticleController extends Controller
         return view('articles.index', compact('articles'));
     }
 
-    public function show(Article $article)
+    public function show(Request $request, Article $article)
     {
         abort_unless(
             $article->status === 'published' && $article->published_at <= now(),
             404
         );
-
+        $this->countView($request, $article);
         $title = $article->meta_title ?: $article->title;
         $plain = trim(preg_replace('/\s+/', ' ', strip_tags(str_replace('<', ' <',
             Shortcodes::strip($article->excerpt ?: $article->content)))));
@@ -75,5 +76,34 @@ class ArticleController extends Controller
             ->latest('published_at')->take(3)->get();
 
         return view('articles.show', compact('article', 'related'));
+    }
+    /** Tambah 1 view, kecuali: pengguna login, bot/crawler, atau halaman yang sama sudah dihitung di sesi ini. */
+    private function countView(Request $request, Article $article): void
+    {
+        if ($request->user() || $this->isBot($request->userAgent())) {
+            return;
+        }
+
+        $seen = $request->session()->get('viewed_articles', []);
+        if (in_array($article->id, $seen, true)) {
+            return;
+        }
+
+        // toBase(): tidak menyentuh updated_at, jadi tanggal "diperbarui" di JSON-LD dan sitemap tidak berubah
+        Article::whereKey($article->id)->toBase()->increment('views');
+
+        $request->session()->put('viewed_articles', array_merge($seen, [$article->id]));
+    }
+
+    private function isBot(?string $ua): bool
+    {
+        if ($ua === null || trim($ua) === '') {
+            return true;
+        }
+
+        return (bool) preg_match(
+            '/bot|crawl|spider|slurp|facebookexternalhit|whatsapp|telegram|preview|monitor|curl|wget|python|headless/i',
+            $ua
+        );
     }
 }
