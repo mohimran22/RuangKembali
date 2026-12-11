@@ -851,10 +851,12 @@ public function exportTrial(Request $request)
 
 public function print(AccountingJournal $journal)
 {
-    $pdf = Pdf::loadView('journals.print', compact('journal'))
-        ->setPaper('a4', 'landscape'); // bisa juga landscape
+    $journal->load(['details.account', 'enclosures']);
 
-    return $pdf->stream('Jurnal-Harian'.$journal->journal_code.'.pdf');
+    $pdf = Pdf::loadView('journals.print', compact('journal'))
+        ->setPaper('a4', 'landscape');
+
+    return $pdf->stream('Jurnal-Harian-'.$journal->journal_code.'.pdf');
 }
 
 public function balanceSheet(Request $request)

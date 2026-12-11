@@ -6,7 +6,7 @@
             <div class="row g-2 align-items-center">
                 <div class="col">
                     <h1 class="text-center">
-                        TRANSAKSI
+                        LAPORAN TRANSAKSI KEUANGAN
                     </h1>
                 </div>
             </div>

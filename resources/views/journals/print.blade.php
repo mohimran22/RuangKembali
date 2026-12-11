@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Antosa Architect</title>
+    <!-- <title>Antosa Architect</title> -->
     <style>
         body { font-family: Poppins, sans-serif; font-size: 11px; }
         table { width: 100%; border-collapse: collapse; margin-bottom: 20px; table-layout: fixed; }
@@ -39,10 +39,10 @@
     </style>
 </head>
 <body>
-    <h2>Jurnal Transaksi</h2>
+    <h2>Jurnal Harian</h2>
 
-    <p><strong>No. Transaksi:</strong> {{ $journal->journal_code }}</p>
-    <p><strong>Tanggal Transaksi:</strong> {{ \Carbon\Carbon::parse($journal->transaction_date)->format('d/m/Y') }}</p>
+    <p><strong>Kode Jurnal:</strong> {{ $journal->journal_code }}</p>
+    <p><strong>Tanggal:</strong> {{ \Carbon\Carbon::parse($journal->transaction_date)->format('d/m/Y') }}</p>
     {{-- <p><strong>Lisensi:</strong> {{ $journal->license->name ?? '-' }}</p> --}}
 
     <table>
@@ -86,5 +86,38 @@
     </table>
 
     <p><strong>Keterangan:</strong> {{ $journal->description }}</p>
+    @php
+        $imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+    @endphp
+
+    @if($journal->enclosures->isNotEmpty())
+        <div style="page-break-before: always;">
+            <h3 style="text-align:center; margin-bottom:10px;">Lampiran Jurnal</h3>
+
+            @foreach($journal->enclosures->chunk(3) as $row)
+                <table class="lampiran" style="width:100%; table-layout:fixed; margin-bottom:10px;">
+                    <tr>
+                        @foreach($row as $enclosure)
+                            @php
+                                $path = public_path('storage/'.$enclosure->file_name);
+                                $ext  = strtolower(pathinfo($enclosure->file_name, PATHINFO_EXTENSION));
+                            @endphp
+                            <td style="width:33.33%; text-align:center; vertical-align:middle; padding:6px;">
+                                @if(in_array($ext, $imageExts) && file_exists($path))
+                                    <img src="{{ $path }}" style="max-width:100%; max-height:330px;">
+                                @else
+                                    <span style="font-size:10px;">{{ basename($enclosure->file_name) }}</span>
+                                @endif
+                            </td>
+                        @endforeach
+                        {{-- isi sel kosong supaya lebar kolom tetap rata --}}
+                        @for($i = $row->count(); $i < 3; $i++)
+                            <td style="border:none;"></td>
+                        @endfor
+                    </tr>
+                </table>
+            @endforeach
+        </div>
+    @endif
 </body>
 </html>

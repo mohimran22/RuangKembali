@@ -86,4 +86,8 @@ public function canDownloadCertificate(): bool
         && $this->checked_in_at !== null
         && $this->event?->end_at?->isPast();
 }
+public function checkedInBy()
+{
+    return $this->belongsTo(User::class, 'checked_in_by');
+}
 }

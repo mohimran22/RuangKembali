@@ -131,18 +131,43 @@
                                             <span class="badge bg-{{ $color }}-lt">{{ $label }}</span>
 
                                             @if($reg->status === 'attended' && $reg->checked_in_at)
-                                                @php $checkedInAt = \Carbon\Carbon::parse($reg->checked_in_at); @endphp
                                                 <div class="text-secondary small mt-1">
-                                                    Check-in {{ $checkedInAt->translatedFormat('d M Y') }} · {{ $checkedInAt->format('H:i') }} WIB
+                                                    Check-in {{ $reg->checked_in_at->translatedFormat('d M Y · H:i') }} WIB
+                                                    @if($reg->checkedInBy)
+                                                        <br>oleh {{ $reg->checkedInBy->fullname }}
+                                                    @endif
                                                 </div>
                                             @endif
                                         </td>
                                         <td class="text-end">
                                             @if($action && $reg->transaction_id)
+
                                                 <a href="{{ route('transactions.show', $reg->transaction_id) }}"
                                                 class="btn btn-sm btn-outline-{{ $color === 'blue' ? 'primary' : $color }}">
                                                     {{ $action }}
                                                 </a>
+
+                                            @elseif($reg->status === 'attended'
+                                                    && $reg->event?->certificate
+                                                    && (string) $reg->user_id === (string) auth()->id())
+
+                                                @if($reg->event->end_at->isPast())
+                                                    @php $certUrl = route('events.certificate', $reg->event->slug); @endphp
+
+                                                    <div class="btn-list flex-nowrap justify-content-end">
+                                                        <a href="{{ $certUrl }}" target="_blank" rel="noopener"
+                                                        class="btn btn-sm btn-outline-success text-white" title="Lihat E-Certificate">
+                                                            <i class="ti ti-eye me-1"></i>Lihat
+                                                        </a>
+                                                        <a href="{{ $certUrl }}?unduh=1"
+                                                        class="btn btn-sm btn-success" title="Unduh E-Certificate">
+                                                            <i class="ti ti-download me-1"></i>Unduh
+                                                        </a>
+                                                    </div>
+                                                @else
+                                                    <span class="text-secondary small">Tersedia setelah event selesai</span>
+                                                @endif
+
                                             @endif
                                         </td>
                                     </tr>
