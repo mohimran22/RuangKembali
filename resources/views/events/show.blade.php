@@ -1178,12 +1178,15 @@
                     </style>
 
                     @if($canViewAll)
-
+                        @php
+                            $ci = fn (string $key) => $checkinSummary[$key]['in'] . ' sudah check-in · ' . $checkinSummary[$key]['out'] . ' belum';
+                        @endphp
                         <div class="row g-3 mb-3">
                             <div class="col-6 col-lg-3">
                                 <div class="part-stat">
                                     <div class="part-stat-label"><i class="ti ti-users me-1"></i>Total Peserta</div>
                                     <div class="part-stat-value">{{ $genderSummary['total'] }}</div>
+                                    <div class="small text-secondary mt-1">{{ $ci('total') }}</div>
                                     @if($genderSummary['cancelled'] > 0)
                                         <div class="small text-secondary mt-1">{{ $genderSummary['cancelled'] }} dibatalkan tidak dihitung</div>
                                     @endif
@@ -1199,12 +1202,14 @@
                                 <div class="part-stat part-stat-filter-gender" data-gender="1" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-gender-male me-1"></i>Laki-laki</div>
                                     <div class="part-stat-value text-blue">{{ $genderSummary['male'] }}</div>
+                                    <div class="small text-secondary mt-1">{{ $ci('male') }}</div>
                                 </div>
                             </div>
                             <div class="col-6 col-lg-3">
                                 <div class="part-stat part-stat-filter-gender" data-gender="2" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-gender-female me-1"></i>Perempuan</div>
                                     <div class="part-stat-value text-pink">{{ $genderSummary['female'] }}</div>
+                                    <div class="small text-secondary mt-1">{{ $ci('female') }}</div>
                                 </div>
                             </div>
                         </div>
@@ -1213,18 +1218,23 @@
                                 <div class="part-stat part-stat-filter" data-type="regular" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-ticket me-1"></i>Peserta Reguler</div>
                                     <div class="part-stat-value">{{ $typeSummary['regular'] }}</div>
+                                    <div class="small text-secondary mt-1">{{ $ci('regular') }}</div>
                                 </div>
                             </div>
                             <div class="col-6 col-md-4">
                                 <div class="part-stat part-stat-filter" data-type="sponsor" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-heart-handshake me-1"></i>Peserta Sponsor</div>
                                     <div class="part-stat-value text-purple">{{ $typeSummary['sponsor'] }}</div>
+                                    {{-- <div class="part-stat-value">{{ $typeSummary['sponsor'] }}</div> --}}
+                                    <div class="small text-secondary mt-1">{{ $ci('sponsor') }}</div>
                                 </div>
                             </div>
                             <div class="col-6 col-md-4">
                                 <div class="part-stat part-stat-filter" data-type="invitation" role="button" tabindex="0">
                                     <div class="part-stat-label"><i class="ti ti-mail-opened me-1"></i>Peserta Undangan</div>
                                     <div class="part-stat-value text-cyan">{{ $typeSummary['invitation'] }}</div>
+                                    {{-- <div class="part-stat-value">{{ $typeSummary['invitation'] }}</div> --}}
+                                    <div class="small text-secondary mt-1">{{ $ci('invitation') }}</div>
                                 </div>
                             </div>
                         </div>

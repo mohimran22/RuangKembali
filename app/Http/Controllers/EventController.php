@@ -1132,7 +1132,11 @@ public function show(Event $event)
         'cancelled' => $registrations->where('status', 'cancelled')->count(),
     ];
     $typeOf = fn ($r) => $r->transaction?->registration_type ?: 'regular';
+    $checkinOf = function ($group) {
+        $in = $group->where('status', 'attended')->count();
 
+        return ['in' => $in, 'out' => $group->count() - $in];
+    };
     $typeSummary = [
         'regular'    => $counted->filter(fn ($r) => $typeOf($r) === 'regular')->count(),
         'sponsor'    => $counted->filter(fn ($r) => $typeOf($r) === 'sponsor')->count(),
@@ -1259,7 +1263,15 @@ public function show(Event $event)
     $myRegistration?->setRelation('event', $event);   // hindari query ulang
     $canCert = (bool) $myRegistration?->canDownloadCertificate();
     $alreadyRegistered = $myRegistration !== null;
-    return view('events.show', compact('event', 'registrations', 'canViewAll', 'canManage', 'genderSummary', 'unknownGender',
+    $checkinSummary = [
+        'total'      => $checkinOf($counted),
+        'male'       => $checkinOf($counted->filter(fn ($r) => (int) $r->participant_gender === 1)),
+        'female'     => $checkinOf($counted->filter(fn ($r) => (int) $r->participant_gender === 2)),
+        'regular'    => $checkinOf($counted->filter(fn ($r) => $typeOf($r) === 'regular')),
+        'sponsor'    => $checkinOf($counted->filter(fn ($r) => $typeOf($r) === 'sponsor')),
+        'invitation' => $checkinOf($counted->filter(fn ($r) => $typeOf($r) === 'invitation')),
+    ];
+    return view('events.show', compact('event', 'registrations', 'canViewAll', 'canManage', 'genderSummary', 'unknownGender', 'checkinSummary',
         'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary', 'canCheckIn', 'canRowCheckIn'
     ));
 }
