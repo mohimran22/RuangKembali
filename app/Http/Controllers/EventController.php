@@ -1594,7 +1594,7 @@ public function participantsData(Event $event)
 
             return $html;
         })
-        ->orderColumn('checkin', 'event_registrations.status $1')
+        ->orderColumn('checkin', 'event_registrations.checked_in_at $1 NULLS LAST, event_registrations.id')
         ->addColumn('certificate', function ($r) use ($event, $certReady, $myId) {
             if ($r->status !== 'attended' || ! $r->user_id || (string) $r->user_id !== (string) $myId) {
                 return '<span class="text-secondary">-</span>';

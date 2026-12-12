@@ -2003,7 +2003,7 @@
                     { data: 'payment', name: 'status', searchable: false },
                     { data: 'ticket_code', name: 'ticket_code' },
                     { data: 'registered', name: 'registered', searchable: false },
-                    { data: 'checkin', name: 'checkin', searchable: false },
+                    { data: 'checkin', name: 'checkin', searchable: false, orderSequence: ['desc', 'asc'] },
                     @if($event->certificate)
                     { data: 'certificate', name: 'certificate', orderable: false, searchable: false },
                     @endif
