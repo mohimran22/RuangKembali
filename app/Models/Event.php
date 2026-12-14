@@ -305,7 +305,7 @@ public function canAccessMaterials(?\App\Models\User $user): bool
     }
 
     // pengelola event (sesuaikan dengan cara $canManage kamu dihitung)
-    if ($user->can('ubah data event')) {
+    if ($user->can('lihat materi event')) {
         return true;
     }
 
