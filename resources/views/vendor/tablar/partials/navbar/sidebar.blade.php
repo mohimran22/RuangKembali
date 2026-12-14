@@ -266,23 +266,18 @@ document.addEventListener('click', function(e){
 @media (max-width: 576px) {
 
     .navbar.navbar-vertical.navbar-expand-lg {
-
         position: fixed !important;
-
         top: 0;
         left: 0;
-
         transform: translateX(-100%);
-
         transition: .3s ease;
-
         width: 260px !important;
-
-        height: 100vh;
-
+        display: flex !important;
+        flex-direction: column !important;
         z-index: 104;
-
-        overflow-y: auto;
+        height: 100vh !important;
+        height: 100dvh !important;
+        overflow: hidden !important;
     }
 
     .navbar.navbar-vertical.navbar-expand-lg.mobile-open {
@@ -331,7 +326,16 @@ document.addEventListener('click', function(e){
         padding: 0 !important;
 
     }
-
+    .sidebar-inner {
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+    }
+        .sidebar-header {
+        flex: 0 0 auto !important;
+    }
     .sidebar-collapsed .submenu.show-floating{
 
         display:block !important;
@@ -352,7 +356,19 @@ document.addEventListener('click', function(e){
 
         padding:8px;
     }
+    .sidebar-menu-wrapper {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        padding-bottom: 40px;
+    }
 
+    .sidebar-menu-wrapper > .navbar-nav {
+        padding-bottom: 30px;
+    }
     .sidebar-menu-wrapper .navbar-nav::after{
         content: "";
         display: block;

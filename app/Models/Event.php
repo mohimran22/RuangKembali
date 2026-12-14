@@ -298,4 +298,20 @@ public function getRegistrationStateAttribute(): array
         default => ['open' => true, 'label' => 'Daftar Sekarang'],
     };
 }
+public function canAccessMaterials(?\App\Models\User $user): bool
+{
+    if (! $user) {
+        return false;
+    }
+
+    // pengelola event (sesuaikan dengan cara $canManage kamu dihitung)
+    if ($user->can('ubah data event')) {
+        return true;
+    }
+
+    return $this->registrations()
+        ->where('user_id', $user->id)
+        ->when($this->event_type === 'paid', fn ($q) => $q->where('status', 'paid'))
+        ->exists();
+}
 }

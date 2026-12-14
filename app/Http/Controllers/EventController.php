@@ -1170,7 +1170,7 @@ public function show(Event $event)
     $canViewAll = $this->canViewAll();
     $canManage  = $this->canManage();
     $canCheckIn = $this->canCheckIn();
-    // $canRowCheckIn = ActiveRole::name() === 'Super-Admin' && ! $event->isCheckinFinished();
+    $canViewMaterials = $event->canAccessMaterials(auth()->user());
     $canRowCheckIn = $this->canRowCheckIn($event);
     abort_unless($canManage || $event->is_published, 404);
 
@@ -1326,7 +1326,7 @@ public function show(Event $event)
         'invitation' => $checkinOf($counted->filter(fn ($r) => $typeOf($r) === 'invitation')),
     ];
     return view('events.show', compact('event', 'registrations', 'canViewAll', 'canManage', 'genderSummary', 'unknownGender', 'checkinSummary',
-        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary', 'canCheckIn', 'canRowCheckIn'
+        'myRegistration', 'canCert', 'alreadyRegistered', 'typeSummary', 'voucherSummary', 'financeSummary', 'canCheckIn', 'canRowCheckIn', 'canViewMaterials'
     ));
 }
 public function destroy(Event $event)
@@ -1788,7 +1788,7 @@ public function material(Request $request, Event $event, EventMaterial $material
 
     $disk = Storage::disk('public');
     abort_unless($disk->exists($material->file), 404);
-
+    abort_unless($event->canAccessMaterials($request->user()), 403);
     $ext  = pathinfo($material->file, PATHINFO_EXTENSION);
     $base = Str::slug($material->title ?: 'materi-' . $event->name);
     $name = $base . '.' . $ext;   // contoh: mau-jadi-eksportir.pdf
