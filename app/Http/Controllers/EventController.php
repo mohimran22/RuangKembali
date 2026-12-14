@@ -492,15 +492,19 @@ public function edit(Event $event)
     ->orderBy('account_code')
     ->get();
 
-    $incomeAccounts = AccountingAccount::where(
-        'license_id',
-        config('app.license_id')
-    )
-    ->where('category', 'PENDAPATAN')
-    ->where('is_parent', true)
-    ->where('is_active', true)
-    ->orderBy('account_code')
-    ->get();
+    $eventParentIds = AccountingAccount::where('license_id', config('app.license_id'))
+        ->where('category', 'PENDAPATAN')
+        ->where('sub_category', 'Pendapatan Event')
+        ->where('is_parent', true)
+        ->pluck('id');
+
+    $incomeAccounts = AccountingAccount::where('license_id', config('app.license_id'))
+        ->where('category', 'PENDAPATAN')
+        ->where('is_parent', false)
+        ->where('is_active', true)
+        ->whereIn('parent_id', $eventParentIds)
+        ->orderBy('account_code')
+        ->get();
     return view('events.edit', compact(
         'event',
         'categories',
