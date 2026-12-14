@@ -711,6 +711,118 @@
 
                             </div>
 
+                            {{-- Materi Event --}}
+                            <div class="mb-4">
+
+                                <div class="d-flex flex-column flex-sm-row
+                                            justify-content-between
+                                            align-items-sm-center
+                                            gap-2 mb-3">
+
+                                    <div>
+
+                                        <h5 class="mb-1">
+                                            Materi Event
+                                        </h5>
+
+                                        <div class="text-secondary small">
+                                            Upload materi dalam bentuk PDF atau gambar (maks. 10 MB per file).
+                                        </div>
+
+                                    </div>
+
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            id="addMaterialButton">
+
+                                        <i class="ti ti-plus me-1"></i>
+                                        Tambah Materi
+
+                                    </button>
+
+                                </div>
+
+                                {{-- Existing Materials --}}
+                                <div id="existingMaterialContainer">
+
+                                    @if($event->materials && $event->materials->count())
+
+                                        @foreach($event->materials as $material)
+
+                                            @php
+                                                $matExt = strtolower(pathinfo($material->file, PATHINFO_EXTENSION));
+                                                $matIsImage = in_array($matExt, ['jpg', 'jpeg', 'png', 'webp', 'gif']);
+                                            @endphp
+
+                                            <div class="material-existing-item border rounded p-2 mb-2"
+                                                data-material-id="{{ $material->id }}">
+
+                                                <div class="d-flex align-items-center gap-3">
+
+                                                    @if($matIsImage)
+                                                        <img src="{{ Storage::url($material->file) }}"
+                                                            alt="{{ $material->title }}"
+                                                            class="rounded flex-shrink-0"
+                                                            style="width:48px;height:48px;object-fit:cover;">
+                                                    @else
+                                                        <span class="avatar bg-red-lt flex-shrink-0">
+                                                            <i class="ti ti-file-type-pdf fs-2"></i>
+                                                        </span>
+                                                    @endif
+
+                                                    <div class="flex-fill">
+                                                        <input type="text"
+                                                            name="material_titles[{{ $material->id }}]"
+                                                            class="form-control form-control-sm mb-1"
+                                                            value="{{ old('material_titles.' . $material->id, $material->title) }}"
+                                                            placeholder="Judul materi">
+
+                                                        <a href="{{ Storage::url($material->file) }}"
+                                                            target="_blank"
+                                                            class="small text-secondary">
+                                                            <i class="ti ti-external-link me-1"></i>{{ basename($material->file) }}
+                                                        </a>
+                                                    </div>
+
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-danger material-delete-btn"
+                                                            data-material-id="{{ $material->id }}"
+                                                            title="Hapus materi">
+                                                        <i class="ti ti-trash"></i>
+                                                    </button>
+
+                                                </div>
+
+                                            </div>
+
+                                        @endforeach
+
+                                    @else
+
+                                        <div class="event-gallery-empty"
+                                            id="existingMaterialEmpty">
+
+                                            <i class="ti ti-file-off"></i>
+
+                                            <div class="fw-semibold mt-2">
+                                                Belum ada materi
+                                            </div>
+
+                                            <div class="text-secondary small">
+                                                Klik "Tambah Materi" untuk mengunggah PDF atau gambar.
+                                            </div>
+
+                                        </div>
+
+                                    @endif
+
+                                </div>
+
+                                <div id="deletedMaterialContainer"></div>
+                                <div id="newMaterialContainer" class="mt-2"></div>
+
+                            </div>
+
                             <div class="mb-4">
                                 <div class="d-flex flex-column flex-sm-row
                                             justify-content-between
@@ -1209,7 +1321,7 @@
                                 class="form-control @error('transfer_account_number') is-invalid @enderror"
                                 value="{{ old('transfer_account_number', $event->transfer_account_number) }}"
                                 aria-label="Nomor rekening"
-                                placeholder="Contoh: 7123456789">
+                                placeholder="Contoh: 12345678">
 
                             <span class="input-group-text">
                                 <i class="ti ti-credit-card"></i>
@@ -1756,6 +1868,86 @@ document.addEventListener('DOMContentLoaded', function () {
 
 });
 
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    const addMaterialButton = document.getElementById('addMaterialButton');
+    const newMaterialContainer = document.getElementById('newMaterialContainer');
+    const deletedMaterialContainer = document.getElementById('deletedMaterialContainer');
+    const MAX_MATERIAL_SIZE = 10 * 1024 * 1024;
+    let materialIndex = 0;
+
+    // Hapus materi yang sudah ada
+    document.querySelectorAll('.material-delete-btn').forEach(function (button) {
+        button.addEventListener('click', function () {
+            if (!confirm('Hapus materi ini?')) {
+                return;
+            }
+
+            const id = this.dataset.materialId;
+            const row = document.querySelector('.material-existing-item[data-material-id="' + id + '"]');
+
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'delete_material_ids[]';
+            hidden.value = id;
+            deletedMaterialContainer.appendChild(hidden);
+
+            if (row) {
+                row.remove();
+            }
+        });
+    });
+
+    // Tambah baris upload materi baru
+    if (addMaterialButton) {
+        addMaterialButton.addEventListener('click', function () {
+
+            const emptyState = document.getElementById('existingMaterialEmpty');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const index = materialIndex++;
+            const row = document.createElement('div');
+            row.className = 'material-new-item border rounded p-2 mb-2';
+            row.innerHTML =
+                '<div class="row g-2 align-items-center">' +
+                    '<div class="col-12 col-md-5">' +
+                        '<input type="text" name="materials[' + index + '][title]" ' +
+                            'class="form-control form-control-sm" placeholder="Judul materi">' +
+                    '</div>' +
+                    '<div class="col-10 col-md-6">' +
+                        '<input type="file" name="materials[' + index + '][file]" ' +
+                            'class="form-control form-control-sm" ' +
+                            'accept="application/pdf,image/jpeg,image/png,image/webp">' +
+                    '</div>' +
+                    '<div class="col-2 col-md-1 text-end">' +
+                        '<button type="button" class="btn btn-sm btn-danger material-new-remove" title="Batal">' +
+                            '<i class="ti ti-x"></i>' +
+                        '</button>' +
+                    '</div>' +
+                '</div>';
+
+            const fileInput = row.querySelector('input[type="file"]');
+            fileInput.addEventListener('change', function () {
+                const file = this.files[0];
+                if (file && file.size > MAX_MATERIAL_SIZE) {
+                    alert('Ukuran file maksimal 10 MB.');
+                    this.value = '';
+                }
+            });
+
+            row.querySelector('.material-new-remove').addEventListener('click', function () {
+                row.remove();
+            });
+
+            newMaterialContainer.appendChild(row);
+        });
+    }
+
+});
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {

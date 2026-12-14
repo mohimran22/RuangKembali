@@ -95,7 +95,7 @@ public function faqs()
 {
     return $this->belongsTo(AccountingAccount::class, 'cash_account_id');
 }
-
+public function materials() { return $this->hasMany(EventMaterial::class); }
 public function incomeAccount()
 {
     return $this->belongsTo(AccountingAccount::class, 'income_account_id');

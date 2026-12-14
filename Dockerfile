@@ -7,10 +7,12 @@ RUN apt-get update && apt-get install -y \
     curl \
     libpng-dev \
     libjpeg-dev \
+    libwebp-dev \
     libfreetype6-dev \
     libzip-dev \
     libpq-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    ghostscript \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install \
         pdo \
         pdo_mysql \

@@ -8,8 +8,8 @@ use App\Models\EventGallery;
 use App\Models\Customer;
 use App\Models\Affiliator;
 use App\Models\EventFaq;
-use App\Models\Invoice;
 use App\Models\EventRundown;
+use App\Models\EventMaterial;
 use App\Models\Province;
 use App\Models\City;
 use App\Models\District;
@@ -35,6 +35,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\UploadedFile;
+use Intervention\Image\Laravel\Facades\Image;
+use Symfony\Component\Process\Process;
 
 class EventController extends Controller
 {
@@ -634,6 +637,11 @@ public function update(Request $request, Event $event)
         'name_color'           => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
         'name_left'  => 'nullable|integer|between:0,100',
         'name_width' => 'nullable|integer|between:10,100',
+        'materials.*.title' => 'nullable|string|max:255',
+        'materials.*.file'  => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+        'material_titles.*' => 'nullable|string|max:255',
+        'delete_material_ids'   => 'nullable|array',
+        'delete_material_ids.*' => 'exists:event_materials,id',
     ]);
 
     $eventStart = Carbon::parse($request->start_at);
@@ -687,7 +695,7 @@ public function update(Request $request, Event $event)
     DB::beginTransaction();
 
     $newFiles = [];
-
+    $oldMaterialFiles = [];
     try {
 
         $eventData = [
@@ -900,6 +908,45 @@ public function update(Request $request, Event $event)
                 ]);
             }
         }
+        // Hapus materi
+        if ($request->filled('delete_material_ids')) {
+
+            $materials = EventMaterial::where('event_id', $event->id)
+                ->whereIn('id', $request->delete_material_ids)
+                ->get();
+
+            foreach ($materials as $material) {
+                if ($material->file) {
+                    $oldMaterialFiles[] = $material->file; // dihapus setelah commit
+                }
+                $material->delete();
+            }
+        }
+
+        // Update judul materi lama
+        foreach ($request->input('material_titles', []) as $materialId => $title) {
+            EventMaterial::where('id', $materialId)
+                ->where('event_id', $event->id)
+                ->update(['title' => $title]);
+        }
+
+        // Upload materi baru
+        foreach ($request->file('materials', []) as $index => $row) {
+
+            if (empty($row['file'])) {
+                continue;
+            }
+
+            // $path = $row['file']->store('events/materials', 'public');
+            $path = $this->storeMaterial($row['file']);
+            $newFiles[] = $path;
+
+            EventMaterial::create([
+                'event_id' => $event->id,
+                'title'    => $request->input("materials.$index.title"),
+                'file'     => $path,
+            ]);
+        }
 
         $submittedFaqIds = [];
 
@@ -1000,6 +1047,9 @@ public function update(Request $request, Event $event)
         DB::commit();
         foreach ($oldCertFiles as $file) {
             Storage::disk('public')->delete($file);   // hapus file lama setelah sukses
+        }
+        foreach ($oldMaterialFiles as $file) {
+            Storage::disk('public')->delete($file);
         }
         return redirect()
             ->route('events.index')
@@ -1115,7 +1165,7 @@ private function visibleRegistrations(Event $event, bool $canViewAll)
 }
 public function show(Event $event)
 {
-    $event->load('category', 'galleries', 'youtubeLinks', 'certificate');
+    $event->load('category', 'galleries', 'youtubeLinks', 'certificate', 'materials');
 
     $canViewAll = $this->canViewAll();
     $canManage  = $this->canManage();
@@ -1631,10 +1681,10 @@ public function participantsData(Event $event)
     return '<div class="btn-list flex-nowrap">'
         . '<a href="' . e($url) . '" target="_blank" rel="noopener" '
         .    'class="btn btn-sm btn-outline-success" title="Lihat E-Certificate">'
-        .    '<i class="ti ti-eye me-1"></i>Lihat</a>'
+        .    '<i class="ti ti-eye me-1"></i></a>'
         . '<a href="' . e($url . (str_contains($url, '?') ? '&' : '?') . 'unduh=1') . '" '
         .    'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
-        .    '<i class="ti ti-download me-1"></i>Unduh</a>'
+        .    '<i class="ti ti-download me-1"></i></a>'
         . '</div>';
 })
         // ->addColumn('certificate', function ($r) use ($event, $certReady, $myId) {
@@ -1731,5 +1781,71 @@ public function exportParticipantsPdf(Event $event)
     ])->setPaper('a4', 'portrait');
 
     return $pdf->stream('Daftar-Peserta-' . $event->slug . '.pdf');
+}
+public function material(Request $request, Event $event, EventMaterial $material)
+{
+    abort_if($material->event_id !== $event->id, 404);
+
+    $disk = Storage::disk('public');
+    abort_unless($disk->exists($material->file), 404);
+
+    $ext  = pathinfo($material->file, PATHINFO_EXTENSION);
+    $base = Str::slug($material->title ?: 'materi-' . $event->name);
+    $name = $base . '.' . $ext;   // contoh: mau-jadi-eksportir.pdf
+
+    $path = $disk->path($material->file);
+
+    if ($request->boolean('download')) {
+        return response()->download($path, $name);
+    }
+
+    return response()->file($path, [
+        'Content-Disposition' => 'inline; filename="' . $name . '"',
+    ]);
+}
+private function storeMaterial(UploadedFile $file): string
+{
+    if (str_starts_with($file->getMimeType(), 'image/')) {
+        $path = 'events/materials/' . Str::uuid() . '.webp';
+
+        $encoded = Image::read($file->getRealPath())
+            ->scaleDown(width: 1600)
+            ->toWebp(quality: 80);
+
+        Storage::disk('public')->put($path, (string) $encoded);
+
+        return $path;
+    }
+
+    return $this->storePdf($file);
+}
+
+private function storePdf(UploadedFile $file): string
+{
+    $disk = Storage::disk('public');
+    $disk->makeDirectory('events/materials');
+
+    $name = 'events/materials/' . Str::uuid() . '.pdf';
+    $out  = $disk->path($name);
+
+    try {
+        $process = new Process([
+            'gs', '-sDEVICE=pdfwrite', '-dCompatibilityLevel=1.4',
+            '-dPDFSETTINGS=/ebook', '-dNOPAUSE', '-dQUIET', '-dBATCH',
+            '-sOutputFile=' . $out, $file->getRealPath(),
+        ]);
+        $process->setTimeout(60)->run();
+
+        // pakai hasil kompres hanya jika berhasil dan memang lebih kecil
+        if ($process->isSuccessful() && is_file($out) && filesize($out) < $file->getSize()) {
+            return $name;
+        }
+    } catch (\Throwable $e) {
+        // lanjut ke fallback
+    }
+
+    @unlink($out);
+
+    return $file->storeAs('events/materials', basename($name), 'public');
 }
 }

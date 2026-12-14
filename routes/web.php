@@ -281,6 +281,8 @@ Route::middleware(['auth', 'active.permission:lihat daftar event|lihat data even
     Route::patch('/events/{event}/registrations/{registration}/gender', [EventController::class, 'updateGuestGender'])
         ->whereUuid('registration')
         ->name('events.registrations.gender');
+    Route::get('events/{event}/materials/{material}', [EventController::class, 'material'])
+        ->name('events.materials.show');
 });
 Route::middleware(['auth', 'active.permission:lihat daftar voucher'])->group(function () {
     Route::resource('vouchers', VoucherController::class)->except(['show']);
