@@ -497,7 +497,7 @@ public function edit(Event $event)
         config('app.license_id')
     )
     ->where('category', 'PENDAPATAN')
-    ->where('is_parent', false)
+    ->where('is_parent', true)
     ->where('is_active', true)
     ->orderBy('account_code')
     ->get();
@@ -1607,26 +1607,52 @@ public function participantsData(Event $event)
             return $html;
         })
         ->orderColumn('checkin', 'event_registrations.checked_in_at $1 NULLS LAST, event_registrations.id')
-        ->addColumn('certificate', function ($r) use ($event, $certReady, $myId) {
-            if ($r->status !== 'attended' || ! $r->user_id || (string) $r->user_id !== (string) $myId) {
-                return '<span class="text-secondary">-</span>';
-            }
+        ->addColumn('certificate', function ($r) use ($event, $certReady, $myId, $canManage) {
+    $isOwner = $r->user_id && (string) $r->user_id === (string) $myId;
 
-            if (! $certReady) {
-                return '<span class="text-secondary small">Tersedia setelah event selesai</span>';
-            }
+    if ($r->status !== 'attended' || (! $isOwner && ! $canManage)) {
+        return '<span class="text-secondary">-</span>';
+    }
 
-            $url = route('events.certificate', $event->slug);
+    if (! $certReady) {
+        return '<span class="text-secondary small">Tersedia setelah event selesai</span>';
+    }
 
-            return '<div class="btn-list flex-nowrap">'
-                . '<a href="' . e($url) . '" target="_blank" rel="noopener" '
-                .    'class="btn btn-sm btn-outline-success text-white" title="Lihat E-Certificate">'
-                .    '<i class="ti ti-eye me-1"></i>Lihat</a>'
-                . '<a href="' . e($url . '?unduh=1') . '" '
-                .    'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
-                .    '<i class="ti ti-download me-1"></i>Unduh</a>'
-                . '</div>';
-        })
+    // Admin/tim melihat sertifikat peserta lain lewat parameter registration
+    $url = route('events.certificate', $event->slug);
+    if (! $isOwner) {
+        $url .= '?registration=' . $r->id;
+    }
+
+    return '<div class="btn-list flex-nowrap">'
+        . '<a href="' . e($url) . '" target="_blank" rel="noopener" '
+        .    'class="btn btn-sm btn-outline-success" title="Lihat E-Certificate">'
+        .    '<i class="ti ti-eye me-1"></i>Lihat</a>'
+        . '<a href="' . e($url . (str_contains($url, '?') ? '&' : '?') . 'unduh=1') . '" '
+        .    'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
+        .    '<i class="ti ti-download me-1"></i>Unduh</a>'
+        . '</div>';
+})
+        // ->addColumn('certificate', function ($r) use ($event, $certReady, $myId) {
+        //     if ($r->status !== 'attended' || ! $r->user_id || (string) $r->user_id !== (string) $myId) {
+        //         return '<span class="text-secondary">-</span>';
+        //     }
+
+        //     if (! $certReady) {
+        //         return '<span class="text-secondary small">Tersedia setelah event selesai</span>';
+        //     }
+
+        //     $url = route('events.certificate', $event->slug);
+
+        //     return '<div class="btn-list flex-nowrap">'
+        //         . '<a href="' . e($url) . '" target="_blank" rel="noopener" '
+        //         .    'class="btn btn-sm btn-outline-success text-white" title="Lihat E-Certificate">'
+        //         .    '<i class="ti ti-eye me-1"></i>Lihat</a>'
+        //         . '<a href="' . e($url . '?unduh=1') . '" '
+        //         .    'class="btn btn-sm btn-success" title="Unduh E-Certificate">'
+        //         .    '<i class="ti ti-download me-1"></i>Unduh</a>'
+        //         . '</div>';
+        // })
         ->addColumn('action', function ($r) use ($canRowCheckIn) {
             if (! $canRowCheckIn || ! in_array($r->status, ['paid', 'confirmed'], true)) {
                 return '';

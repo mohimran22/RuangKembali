@@ -4,20 +4,33 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\EventRegistration;
+use App\Helpers\ActiveRole;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class CertificateController extends Controller
 {
+    private function canManage(): bool
+{
+    return in_array(ActiveRole::name(), ['Super-Admin', 'Tim'], true);
+}
     public function download(Event $event, Request $request)
     {
         $event->load('certificate');
 
-        $registration = $event->registrations()
-            ->where('user_id', $request->user()->id)
-            ->where('status', 'attended')
-            ->firstOrFail();
+        $query = $event->registrations()->where('status', 'attended');
+
+        if ($request->filled('registration')) {
+            // Hanya admin/tim yang boleh membuka sertifikat peserta lain
+            abort_unless($this->canManage(), 403);
+
+            $registration = $query->findOrFail($request->input('registration'));
+        } else {
+            $registration = $query
+                ->where('user_id', $request->user()->id)
+                ->firstOrFail();
+        }
 
         $registration->setRelation('event', $event);
         abort_unless($registration->canDownloadCertificate(), 403, 'Sertifikat belum tersedia.');
