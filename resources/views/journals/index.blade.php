@@ -47,6 +47,17 @@
                                     <label class="form-label">Sampai Tanggal</label>
                                     <input type="date" id="filter-end" class="form-control">
                                 </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label">Akun</label>
+                                    <select id="filter-account" class="form-select" data-placeholder="Semua Akun">
+                                        <option value=""></option>
+                                        @foreach ($accounts as $acc)
+                                            <option value="{{ $acc->id }}">
+                                                {{ $acc->account_code }} - {{ $acc->account_name }}{{ $acc->is_parent ? ' (induk)' : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
                                 <div class="col-12 col-md-auto">
                                     <button type="button" id="btn-filter" class="btn btn-primary">Terapkan</button>
                                     <button type="button" id="btn-reset" class="btn btn-outline-secondary">Reset</button>
@@ -61,6 +72,7 @@
                                         <th>No</th>
                                         <th>No. Transaksi</th>
                                         <th>Tanggal Dibuat</th>
+                                        <th>Keterangan</th>
                                         <th>PIC</th>
                                         <th>Aksi</th>
                                     </tr>
@@ -99,6 +111,15 @@
 @push('js')
 <script>
 $(function () {
+    $('#filter-account').select2({
+        width: '100%',
+        placeholder: 'Semua Akun',
+        allowClear: true,
+        language: {
+            noResults: () => 'Akun tidak ditemukan',
+            searching: () => 'Mencari...'
+        }
+    });
     const table = $('#journals-table').DataTable({
         processing: true,
         serverSide: true,
@@ -107,6 +128,7 @@ $(function () {
             data: function (d) {
                 d.start_date = $('#filter-start').val();
                 d.end_date   = $('#filter-end').val();
+                d.account_id = $('#filter-account').val();
             }
         },
         columns: [
@@ -115,6 +137,7 @@ $(function () {
             // { data: 'license_name', name: 'licenses.name' },
             { data: 'journal_code', name: 'accounting_journals.journal_code' },
             { data: 'transaction_date', name: 'accounting_journals.transaction_date' },
+            { data: 'description', name: 'accounting_journals.description' },
             { data: 'creator_name', name: 'users.fullname' },
             { data: 'action', name: 'action', orderable: false, searchable: false },
         ],
@@ -144,11 +167,15 @@ $(function () {
         table.ajax.reload();
     });
 
-    $('#btn-reset').on('click', function () {
-        $('#filter-start, #filter-end').val('');
-        table.ajax.reload();
-    });
+        $('#btn-reset').on('click', function () {
+            $('#filter-start, #filter-end').val('');
+            $('#filter-account').val('').trigger('change');
+        });
 
+        // Opsional: langsung filter saat akun dipilih / dihapus
+        $('#filter-account').on('change', function () {
+            table.ajax.reload();
+        });
         $('#journals-table').on('click', '.delete-journal', function () {
             const journalId = $(this).data('id');
 

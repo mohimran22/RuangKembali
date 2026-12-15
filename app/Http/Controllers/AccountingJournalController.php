@@ -36,6 +36,7 @@ class AccountingJournalController extends Controller
                 'accounting_journals.id',
                 'accounting_journals.journal_code',
                 'accounting_journals.transaction_date',
+                'accounting_journals.description',          // <-- baru
                 'users.fullname as creator_name'
             )
             ->leftJoin('users', 'accounting_journals.created_by', '=', 'users.id')
@@ -45,6 +46,14 @@ class AccountingJournalController extends Controller
             })
             ->when($request->filled('end_date'), function ($q) use ($request) {
                 $q->whereDate('accounting_journals.transaction_date', '<=', $request->end_date);
+            })
+            ->when($request->filled('account_id'), function ($q) use ($request) {
+                $q->whereExists(function ($sub) use ($request) {
+                    $sub->select(DB::raw(1))
+                        ->from('accounting_journal_details as d')
+                        ->whereColumn('d.journal_id', 'accounting_journals.id')
+                        ->where('d.account_id', $request->account_id);
+                });
             });
         return DataTables::of($journals)
             ->addIndexColumn()
@@ -64,7 +73,9 @@ class AccountingJournalController extends Controller
                 return $row->creator_name
                     ?: '<small class="fst-italic text-muted">dibuat oleh sistem</small>';
             })
-
+            ->editColumn('description', function ($row) {
+                return Str::limit($row->description ?: '-', 80);
+            })
             ->addColumn('action', function ($journal) {
                 $buttons = '';
 
@@ -88,12 +99,35 @@ class AccountingJournalController extends Controller
 
                 return $buttons;
             })
+            ->filterColumn('description', function ($query, $keyword) {
+                $like = '%' . $keyword . '%';
 
-            ->rawColumns(['journal_code', 'creator', 'action'])
+                // 1) Keterangan jurnal itu sendiri
+                $query->where('accounting_journals.description', 'like', $like)
+
+                    // 2) Baris detail: deskripsi baris, nama orang, kode/nama akun
+                    ->orWhereExists(function ($sub) use ($like) {
+                        $sub->select(DB::raw(1))
+                            ->from('accounting_journal_details as d')
+                            ->join('accounting_accounts as a', 'a.id', '=', 'd.account_id')
+                            ->whereColumn('d.journal_id', 'accounting_journals.id')
+                            ->where(function ($w) use ($like) {
+                                $w->where('d.description', 'like', $like)
+                                ->orWhere('d.person', 'like', $like)
+                                ->orWhere('a.account_code', 'like', $like)
+                                ->orWhere('a.account_name', 'like', $like);
+                            });
+                    });
+            })
+            ->rawColumns(['journal_code', 'creator_name', 'action'])
             ->make(true);
     }
 
-    return view('journals.index');
+    $accounts = AccountingAccount::where('license_id', config('app.license_id'))
+        ->orderBy('account_code')
+        ->get(['id', 'account_code', 'account_name', 'is_parent']);
+
+    return view('journals.index', compact('accounts'));
 }
 
 public function create(AccountingJournal $journal)
