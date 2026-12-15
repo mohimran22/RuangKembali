@@ -149,25 +149,23 @@
 
                                             @elseif($reg->status === 'attended'
                                                     && $reg->event?->certificate
-                                                    && (string) $reg->user_id === (string) auth()->id())
+                                                    && ((string) $reg->user_id === (string) auth()->id()
+                                                        || (string) $reg->registered_by === (string) auth()->id()))
 
                                                 @if($reg->event->end_at->isPast())
-                                                    @php $certUrl = route('events.certificate', $reg->event->slug); @endphp
-
                                                     <div class="btn-list flex-nowrap justify-content-end">
-                                                        <a href="{{ $certUrl }}" target="_blank" rel="noopener"
+                                                        <a href="{{ $reg->certificateUrl() }}" target="_blank" rel="noopener"
                                                         class="btn btn-sm btn-outline-success text-white" title="Lihat E-Certificate">
-                                                            <i class="ti ti-eye me-1"></i>Lihat
+                                                            <i class="ti ti-eye me-1"></i>
                                                         </a>
-                                                        <a href="{{ $certUrl }}?unduh=1"
+                                                        <a href="{{ $reg->certificateUrl(true) }}"
                                                         class="btn btn-sm btn-success" title="Unduh E-Certificate">
-                                                            <i class="ti ti-download me-1"></i>Unduh
+                                                            <i class="ti ti-download me-1"></i>
                                                         </a>
                                                     </div>
                                                 @else
                                                     <span class="text-secondary small">Tersedia setelah event selesai</span>
                                                 @endif
-
                                             @endif
                                         </td>
                                     </tr>

@@ -293,6 +293,9 @@ Route::get('/events/{event:event_code}', [EventController::class, 'showPublic'])
 Route::get('/tiket/{registration}', [TicketController::class, 'show'])
     ->middleware(['signed', 'throttle:60,1'])
     ->name('tickets.public');
+Route::get('/sertifikat/{registration}', [CertificateController::class, 'publicDownload'])
+    ->name('certificates.public')
+    ->middleware('signed');
     Route::middleware('auth', 'verified')->group(function () {
         Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
         Route::get('/transactions/{transaction}', [TransactionController::class, 'show'])->name('transactions.show');

@@ -90,4 +90,20 @@ public function checkedInBy()
 {
     return $this->belongsTo(User::class, 'checked_in_by');
 }
+// public function certificateUrl(bool $download = false): string
+// {
+//     // 'unduh' harus ikut ditandatangani. Kalau ditambah manual setelah signing, signature jadi tidak valid.
+//     return \URL::temporarySignedRoute(
+//         'certificates.public',
+//         now()->addDays(90),
+//         ['registration' => $this->id] + ($download ? ['unduh' => 1] : [])
+//     );
+// }
+public function certificateUrl(bool $download = false): string
+{
+    return \Illuminate\Support\Facades\URL::signedRoute(
+        'certificates.public',
+        ['registration' => $this->id] + ($download ? ['unduh' => 1] : [])
+    );
+}
 }

@@ -32,8 +32,35 @@ class CertificateController extends Controller
                 ->firstOrFail();
         }
 
-        $registration->setRelation('event', $event);
-        abort_unless($registration->canDownloadCertificate(), 403, 'Sertifikat belum tersedia.');
+        return $this->render($event, $registration, $request);
+    }
+
+    public function verify(string $code)
+    {
+        $registration = EventRegistration::with('event')
+            ->where('certificate_code', $code)
+            ->where('status', 'attended')
+            ->firstOrFail();
+
+        return view('certificates.verify', [
+            'name'  => $registration->participant_name,
+            'event' => $registration->event,
+        ]);
+    }
+
+    public function publicDownload(EventRegistration $registration, Request $request)
+{
+    $event = $registration->event()->with('certificate')->firstOrFail();
+
+    return $this->render($event, $registration, $request);
+}
+
+private function render(Event $event, EventRegistration $registration, Request $request)
+{
+    abort_unless($registration->status === 'attended', 404);
+
+    $registration->setRelation('event', $event);
+    abort_unless($registration->canDownloadCertificate(), 403, 'Sertifikat belum tersedia.');
 
         $cert = $event->certificate;
         $path = storage_path('app/public/' . $cert->template);
@@ -84,18 +111,5 @@ class CertificateController extends Controller
         return $request->boolean('unduh')
             ? $pdf->download($filename)
             : $pdf->stream($filename);
-    }
-
-    public function verify(string $code)
-    {
-        $registration = EventRegistration::with('event')
-            ->where('certificate_code', $code)
-            ->where('status', 'attended')
-            ->firstOrFail();
-
-        return view('certificates.verify', [
-            'name'  => $registration->participant_name,
-            'event' => $registration->event,
-        ]);
-    }
+}
 }
