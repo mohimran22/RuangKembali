@@ -9,7 +9,7 @@
                     <i class="ti ti-arrow-left"></i>
                 </a>
                 
-                    <h2 class="page-title mb-0">Edit Data Member</h2>
+                    <h2 class="page-title mb-0">Ubah Data Member</h2>
                 
             </div>
         </div>

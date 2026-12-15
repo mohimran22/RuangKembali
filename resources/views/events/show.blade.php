@@ -672,106 +672,104 @@
                             </h3>
                         </div>
 
-<div class="card-body">
+                        <div class="card-body">
 
-    @if($canViewMaterials)
+                            @if($canViewMaterials)
 
-        @if($event->materials->count())
+                                @if($event->materials->count())
 
-            <div class="list-group list-group-flush">
+                                    <div class="list-group list-group-flush">
 
-                @foreach($event->materials as $material)
+                                        @foreach($event->materials as $material)
 
-                    @php
-                        $ext = strtolower(pathinfo($material->file, PATHINFO_EXTENSION));
-                        $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']);
-                        $fileUrl = route('events.materials.show', [$event, $material]);
-                    @endphp
+                                            @php
+                                                $ext = strtolower(pathinfo($material->file, PATHINFO_EXTENSION));
+                                                $isImage = in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']);
+                                                $fileUrl = route('events.materials.show', [$event, $material]);
+                                            @endphp
 
-                    <div class="list-group-item px-0">
-                        <div class="d-flex align-items-center gap-3">
+                                            <div class="list-group-item px-0">
+                                                <div class="d-flex align-items-center gap-3">
 
-                            @if($isImage)
-                                <a href="{{ $fileUrl }}" target="_blank" class="flex-shrink-0">
-                                    <img src="{{ $fileUrl }}"
-                                        alt="{{ $material->title }}"
-                                        class="rounded"
-                                        style="width:48px;height:48px;object-fit:cover;"
-                                        loading="lazy">
-                                </a>
+                                                    @if($isImage)
+                                                        <a href="{{ $fileUrl }}" target="_blank" class="flex-shrink-0">
+                                                            <img src="{{ $fileUrl }}"
+                                                                alt="{{ $material->title }}"
+                                                                class="rounded"
+                                                                style="width:48px;height:48px;object-fit:cover;"
+                                                                loading="lazy">
+                                                        </a>
+                                                    @else
+                                                        <span class="avatar bg-red-lt flex-shrink-0">
+                                                            <i class="ti ti-file-type-pdf fs-2"></i>
+                                                        </span>
+                                                    @endif
+
+                                                    <div class="flex-fill text-truncate">
+                                                        <div class="fw-semibold text-truncate">
+                                                            {{ $material->title ?? basename($material->file) }}
+                                                        </div>
+                                                        <div class="text-secondary small text-uppercase">
+                                                            {{ $ext }}
+                                                        </div>
+                                                    </div>
+
+                                                    <div class="btn-list flex-nowrap">
+                                                        <a href="{{ $fileUrl }}" target="_blank"
+                                                            class="btn btn-icon btn-sm" title="Lihat">
+                                                            <i class="ti ti-eye"></i>
+                                                        </a>
+                                                        <a href="{{ route('events.materials.show', [$event, $material, 'download' => 1]) }}"
+                                                            class="btn btn-icon btn-sm" title="Unduh">
+                                                            <i class="ti ti-download"></i>
+                                                        </a>
+                                                    </div>
+
+                                                </div>
+                                            </div>
+
+                                        @endforeach
+
+                                    </div>
+
+                                @else
+
+                                    {{-- Empty State --}}
+                                    <div class="event-gallery-empty">
+                                        <i class="ti ti-file-off"></i>
+                                        <div class="fw-semibold mt-2">Belum ada materi</div>
+                                        <div class="text-secondary small">
+                                            Belum ada materi (PDF/gambar) untuk event ini.
+                                        </div>
+                                    </div>
+
+                                @endif
+
+                            @elseif($event->materials->count())
+
+                                {{-- Terkunci: bukan peserta / belum lunas --}}
+                                <div class="event-gallery-empty">
+                                    <i class="ti ti-lock"></i>
+                                    <div class="fw-semibold mt-2">Materi khusus peserta</div>
+                                    <div class="text-secondary small">
+                                        Materi dapat diakses setelah kamu terdaftar di event ini.
+                                    </div>
+                                </div>
+
                             @else
-                                <span class="avatar bg-red-lt flex-shrink-0">
-                                    <i class="ti ti-file-type-pdf fs-2"></i>
-                                </span>
+
+                                {{-- Empty State --}}
+                                <div class="event-gallery-empty">
+                                    <i class="ti ti-file-off"></i>
+                                    <div class="fw-semibold mt-2">Belum ada materi</div>
+                                    <div class="text-secondary small">
+                                        Belum ada materi (PDF/gambar) untuk event ini.
+                                    </div>
+                                </div>
+
                             @endif
 
-                            <div class="flex-fill text-truncate">
-                                <div class="fw-semibold text-truncate">
-                                    {{ $material->title ?? basename($material->file) }}
-                                </div>
-                                <div class="text-secondary small text-uppercase">
-                                    {{ $ext }}
-                                </div>
-                            </div>
-
-                            <div class="btn-list flex-nowrap">
-                                <a href="{{ $fileUrl }}" target="_blank"
-                                    class="btn btn-icon btn-sm" title="Lihat">
-                                    <i class="ti ti-eye"></i>
-                                </a>
-                                <a href="{{ route('events.materials.show', [$event, $material, 'download' => 1]) }}"
-                                    class="btn btn-icon btn-sm" title="Unduh">
-                                    <i class="ti ti-download"></i>
-                                </a>
-                            </div>
-
                         </div>
-                    </div>
-
-                @endforeach
-
-            </div>
-
-        @else
-
-            {{-- Empty State --}}
-            <div class="event-gallery-empty">
-                <i class="ti ti-file-off"></i>
-                <div class="fw-semibold mt-2">Belum ada materi</div>
-                <div class="text-secondary small">
-                    Belum ada materi (PDF/gambar) untuk event ini.
-                </div>
-            </div>
-
-        @endif
-
-    @elseif($event->materials->count())
-
-        {{-- Terkunci: bukan peserta / belum lunas --}}
-        <div class="event-gallery-empty">
-            <i class="ti ti-lock"></i>
-            <div class="fw-semibold mt-2">Materi khusus peserta</div>
-            <div class="text-secondary small">
-                Materi dapat diakses setelah kamu terdaftar di event ini.
-            </div>
-        </div>
-
-    @else
-
-        {{-- Empty State --}}
-        <div class="event-gallery-empty">
-            <i class="ti ti-file-off"></i>
-            <div class="fw-semibold mt-2">Belum ada materi</div>
-            <div class="text-secondary small">
-                Belum ada materi (PDF/gambar) untuk event ini.
-            </div>
-        </div>
-
-    @endif
-
-</div>
-
-
                     </div>
 
                     <div class="card mb-4">
